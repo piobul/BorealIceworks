@@ -37,6 +37,8 @@ package "Ice & Fog of War (Proxy Pattern)" {
   }
 
   class RealIceSector {
+    - gridX : int
+    - gridY : int
     - trueThicknessMeters : double
     - terrain : IIceTerrain
     + GetEstimatedIceThickness() : double
@@ -98,7 +100,7 @@ package "Ship Hull Upgrades (Decorator Pattern)" {
   }
 }
 
-package "Emergencies & Turn Commands (Command Pattern)" {
+package "Emergencies & Operator Commands (Command Pattern)" {
   interface IEmergencyEvent {
     + ApplyEffect(ship: IcebreakerShip) : void
     + TryResolve(team: RepairTeam) : bool
@@ -159,16 +161,15 @@ package "Emergencies & Turn Commands (Command Pattern)" {
     + GetDescription() : string
   }
 
-  class TurnCommandQueue <<Invoker>> {
+  class CommandQueue <<Invoker>> {
     - pendingCommands : Stack<IControlCommand>
-    - blackBoxHistory : List<IControlCommand>
-    + EnqueueAndExecute(cmd: IControlCommand) : void
+    - blackBoxHistory : List<string>
+    + EnqueueAndExecute(cmd: IControlCommand, simTime: double) : void
     + UndoLast() : void
-    + CommitTurn() : List<string>
+    + GetBlackBoxLog() : List<string>
   }
 }
 
-' Ice & Proxy
 IIceTerrain <|.. YoungIce
 IIceTerrain <|.. MultiYearIce
 IIceTerrain <|.. IceRidge
@@ -177,7 +178,6 @@ IIceSectorData <|.. RealIceSector
 IIceSectorData <|.. RadarFogOfWarProxy
 RadarFogOfWarProxy o-- "1" RealIceSector
 
-' Hull Decorator
 IHull <|.. StandardHull
 IHull <|.. HullDecorator
 HullDecorator o-- "1" IHull
@@ -185,15 +185,13 @@ HullDecorator <|-- ReinforcedBowDecorator
 HullDecorator <|-- ThermalInsulationDecorator
 HullDecorator <|-- SonarArrayDecorator
 
-' Emergencies
 IEmergencyEvent <|.. SecondaryLoopLeak
 IEmergencyEvent <|.. FrozenValvesEvent
 IEmergencyEvent <|.. SensorMalfunctionEvent
 IEmergencyEvent ..> RepairTeam
 
-' Commands
 IControlCommand <|.. AdjustControlRodsCommand
 IControlCommand <|.. SetPumpFlowCommand
 IControlCommand <|.. ToggleAntiFreezeHeaterCommand
-TurnCommandQueue o-- "0..*" IControlCommand
+CommandQueue o-- "0..*" IControlCommand
 @enduml

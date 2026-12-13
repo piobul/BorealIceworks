@@ -127,7 +127,7 @@ package "core & State Pattern" {
   FrozenLoopState .up.|> IReactorState
   ScramEmergencyState .up.|> IReactorState
 
-  Reactor *-up- "1" Moderator
+  Reactor *-left- "1" Moderator
   Reactor *-down- "1" IReactorState
   Reactor *-down- "1" ReactorCore
   ReactorCore *-down- "1..*" ControlRod
