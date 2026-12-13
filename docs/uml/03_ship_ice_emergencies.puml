@@ -1,0 +1,199 @@
+@startuml
+skinparam classAttributeIconSize 0
+skinparam nodesep 20
+skinparam ranksep 30
+skinparam linetype ortho
+hide empty members
+hide circle
+
+package "Ice & Fog of War (Proxy Pattern)" {
+  interface IIceTerrain {
+    + CalculateRequiredPower(targetSpeed: double) : double
+    + CalculateHullWear(hullArmor: double) : double
+  }
+
+  class YoungIce {
+    - thicknessMeters : double
+    + CalculateRequiredPower(targetSpeed: double) : double
+    + CalculateHullWear(hullArmor: double) : double
+  }
+
+  class MultiYearIce {
+    - thicknessMeters : double
+    + CalculateRequiredPower(targetSpeed: double) : double
+    + CalculateHullWear(hullArmor: double) : double
+  }
+
+  class IceRidge {
+    - ridgeHeightMeters : double
+    + CalculateRequiredPower(targetSpeed: double) : double
+    + CalculateHullWear(hullArmor: double) : double
+  }
+
+  interface IIceSectorData <<Subject>> {
+    + GetEstimatedIceThickness() : double
+    + GetUncertaintyMargin() : double
+    + GetTerrain() : IIceTerrain
+  }
+
+  class RealIceSector {
+    - trueThicknessMeters : double
+    - terrain : IIceTerrain
+    + GetEstimatedIceThickness() : double
+    + GetUncertaintyMargin() : double
+    + GetTerrain() : IIceTerrain
+  }
+
+  class RadarFogOfWarProxy <<Proxy>> {
+    - realSector : RealIceSector
+    - radarPrecision : double
+    - isPreviouslyExplored : bool
+    + GetEstimatedIceThickness() : double
+    + GetUncertaintyMargin() : double
+    + GetTerrain() : IIceTerrain
+  }
+}
+
+package "Ship Hull Upgrades (Decorator Pattern)" {
+  interface IHull <<Component>> {
+    + GetIceBreakingPower() : double
+    + GetThermalInsulation() : double
+    + GetRadarPrecision() : double
+    + TakeDamage(wear: double) : void
+  }
+
+  class StandardHull {
+    - integrity : double
+    + GetIceBreakingPower() : double
+    + GetThermalInsulation() : double
+    + GetRadarPrecision() : double
+    + TakeDamage(wear: double) : void
+  }
+
+  abstract class HullDecorator <<Decorator>> {
+    # wrappedHull : IHull
+    + HullDecorator(hull: IHull)
+    + {abstract} GetIceBreakingPower() : double
+    + {abstract} GetThermalInsulation() : double
+    + {abstract} GetRadarPrecision() : double
+    + TakeDamage(wear: double) : void
+  }
+
+  class ReinforcedBowDecorator {
+    + GetIceBreakingPower() : double
+    + GetThermalInsulation() : double
+    + GetRadarPrecision() : double
+  }
+
+  class ThermalInsulationDecorator {
+    + GetIceBreakingPower() : double
+    + GetThermalInsulation() : double
+    + GetRadarPrecision() : double
+  }
+
+  class SonarArrayDecorator {
+    + GetIceBreakingPower() : double
+    + GetThermalInsulation() : double
+    + GetRadarPrecision() : double
+  }
+}
+
+package "Emergencies & Turn Commands (Command Pattern)" {
+  interface IEmergencyEvent {
+    + ApplyEffect(ship: IcebreakerShip) : void
+    + TryResolve(team: RepairTeam) : bool
+  }
+
+  class SecondaryLoopLeak {
+    - severity : int
+    + ApplyEffect(ship: IcebreakerShip) : void
+    + TryResolve(team: RepairTeam) : bool
+  }
+
+  class FrozenValvesEvent {
+    - iceBlockageLevel : double
+    + ApplyEffect(ship: IcebreakerShip) : void
+    + TryResolve(team: RepairTeam) : bool
+  }
+
+  class SensorMalfunctionEvent {
+    - targetSensorId : int
+    + ApplyEffect(ship: IcebreakerShip) : void
+    + TryResolve(team: RepairTeam) : bool
+  }
+
+  class RepairTeam {
+    - skillLevel : int
+    - isBusy : bool
+    + AssignTo(emergency: IEmergencyEvent) : bool
+  }
+
+  interface IControlCommand <<Command>> {
+    + Execute() : void
+    + Undo() : void
+    + GetDescription() : string
+  }
+
+  class AdjustControlRodsCommand {
+    - reactor : Reactor
+    - newLevel : double
+    - previousLevel : double
+    + Execute() : void
+    + Undo() : void
+    + GetDescription() : string
+  }
+
+  class SetPumpFlowCommand {
+    - pump : Pump
+    - newFlow : double
+    - previousFlow : double
+    + Execute() : void
+    + Undo() : void
+    + GetDescription() : string
+  }
+
+  class ToggleAntiFreezeHeaterCommand {
+    - heater : AntiFreezeHeater
+    + Execute() : void
+    + Undo() : void
+    + GetDescription() : string
+  }
+
+  class TurnCommandQueue <<Invoker>> {
+    - pendingCommands : Stack<IControlCommand>
+    - blackBoxHistory : List<IControlCommand>
+    + EnqueueAndExecute(cmd: IControlCommand) : void
+    + UndoLast() : void
+    + CommitTurn() : List<string>
+  }
+}
+
+' Ice & Proxy
+IIceTerrain <|.. YoungIce
+IIceTerrain <|.. MultiYearIce
+IIceTerrain <|.. IceRidge
+RealIceSector --> "1" IIceTerrain
+IIceSectorData <|.. RealIceSector
+IIceSectorData <|.. RadarFogOfWarProxy
+RadarFogOfWarProxy o-- "1" RealIceSector
+
+' Hull Decorator
+IHull <|.. StandardHull
+IHull <|.. HullDecorator
+HullDecorator o-- "1" IHull
+HullDecorator <|-- ReinforcedBowDecorator
+HullDecorator <|-- ThermalInsulationDecorator
+HullDecorator <|-- SonarArrayDecorator
+
+' Emergencies
+IEmergencyEvent <|.. SecondaryLoopLeak
+IEmergencyEvent <|.. FrozenValvesEvent
+IEmergencyEvent <|.. SensorMalfunctionEvent
+IEmergencyEvent ..> RepairTeam
+
+' Commands
+IControlCommand <|.. AdjustControlRodsCommand
+IControlCommand <|.. SetPumpFlowCommand
+IControlCommand <|.. ToggleAntiFreezeHeaterCommand
+TurnCommandQueue o-- "0..*" IControlCommand
+@enduml

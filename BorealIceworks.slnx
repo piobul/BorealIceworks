@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/BorealIceworks.Core/BorealIceworks.Core.csproj" />
+    <Project Path="src/BorealIceworks.UI2D/BorealIceworks.UI2D.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/BorealIceworks.Tests/BorealIceworks.Tests.csproj" />
+  </Folder>
+</Solution>

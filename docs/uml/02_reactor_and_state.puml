@@ -1,0 +1,287 @@
+@startuml
+skinparam classAttributeIconSize 0
+skinparam nodesep 20
+skinparam ranksep 30
+skinparam linetype ortho
+hide empty members
+hide circle
+
+package "core & State Pattern" {
+  interface IReactorState <<State>> #D5F5E3 {
+    + UpdatePhysics(reactor: Reactor, context: ReactorContext) : void
+    + CanAdjustControlRods() : bool
+    + CanFlowSecondaryLoop() : bool
+    + GetStateName() : string
+  }
+
+  note top of IReactorState
+    Główny wzorzec (Etap 2):
+    Zamiast enum ReactorState i piętrowych ifów,
+    każdy stan enkapsuluje własną fizykę oraz
+    blokady (np. FrozenLoopState blokuje parę,
+    a ScramEmergencyState wysuwanie prętów).
+  end note
+
+  class ColdShutdownState #D5F5E3 {
+    + UpdatePhysics(reactor: Reactor, context: ReactorContext) : void
+    + CanAdjustControlRods() : bool
+    + CanFlowSecondaryLoop() : bool
+    + GetStateName() : string
+  }
+
+  class NormalOperationState #D5F5E3 {
+    + UpdatePhysics(reactor: Reactor, context: ReactorContext) : void
+    + CanAdjustControlRods() : bool
+    + CanFlowSecondaryLoop() : bool
+    + GetStateName() : string
+  }
+
+  class OverheatingAlertState #D5F5E3 {
+    + UpdatePhysics(reactor: Reactor, context: ReactorContext) : void
+    + CanAdjustControlRods() : bool
+    + CanFlowSecondaryLoop() : bool
+    + GetStateName() : string
+  }
+
+  class FrozenLoopState #D5F5E3 {
+    + UpdatePhysics(reactor: Reactor, context: ReactorContext) : void
+    + CanAdjustControlRods() : bool
+    + CanFlowSecondaryLoop() : bool
+    + GetStateName() : string
+  }
+
+  class ScramEmergencyState #D5F5E3 {
+    + UpdatePhysics(reactor: Reactor, context: ReactorContext) : void
+    + CanAdjustControlRods() : bool
+    + CanFlowSecondaryLoop() : bool
+    + GetStateName() : string
+  }
+
+  class Moderator {
+    - type : ModeratorType
+    + Moderate(neutronFlux: double) : double
+  }
+
+  class Reactor <<Context>> {
+    - core : ReactorCore
+    - moderator : Moderator
+    - currentState : IReactorState
+    - xenonPoisoning : double
+    + SetState(newState: IReactorState) : void
+    + UpdateTick(context: ReactorContext) : void
+    + AdjustControlRods(level: double) : bool
+    + TriggerScram() : void
+    + GetThermalOutput() : double
+  }
+
+  abstract class Fuel {
+    # massKg : double
+    # enrichment : double
+    + {abstract} GetThermalPower() : double
+  }
+
+  class UraniumFuel {
+    - uraniumType : string
+    + GetThermalPower() : double
+  }
+
+  class MOXFuel {
+    - plutoniumShare : double
+    + GetThermalPower() : double
+  }
+
+  class RadioactiveWaste {
+    - activityBq : double
+    - halfLifeYears : double
+    + GetRemainingActivity(years: int) : double
+  }
+
+  class FuelRod {
+    - fuel : Fuel
+    - temperature : double
+    + Heat(flux: double) : void
+    + Cool(removedHeat: double) : void
+  }
+
+  class ControlRod {
+    - insertionLevel : double
+    + Insert(level: double) : void
+  }
+
+  class ReactorCore {
+    - fuelRods : List<FuelRod>
+    - controlRods : List<ControlRod>
+    + GetTotalThermalPower() : double
+    + Scram() : void
+    + UnloadSpentRods() : List<RadioactiveWaste>
+  }
+
+  ColdShutdownState -[hidden]down- NormalOperationState
+  NormalOperationState -[hidden]down- OverheatingAlertState
+  OverheatingAlertState -[hidden]down- FrozenLoopState
+  FrozenLoopState -[hidden]down- ScramEmergencyState
+
+  ColdShutdownState ..|> IReactorState
+  NormalOperationState ..|> IReactorState
+  OverheatingAlertState .right.|> IReactorState
+  FrozenLoopState .up.|> IReactorState
+  ScramEmergencyState .up.|> IReactorState
+
+  Reactor *-up- "1" Moderator
+  Reactor *-down- "1" IReactorState
+  Reactor *-down- "1" ReactorCore
+  ReactorCore *-down- "1..*" ControlRod
+  ReactorCore *-down- "1..*" FuelRod
+  FuelRod -down-> "1" Fuel
+  Fuel <|-down- UraniumFuel
+  Fuel <|-down- MOXFuel
+  MOXFuel -[hidden]right- RadioactiveWaste
+  ReactorCore ..> RadioactiveWaste
+}
+
+package "power (Ship Grid)" {
+  class ShipPowerGrid {
+    - generator : Generator
+    - totalAvailableMw : double
+    + AllocatePower(propulsionPct: double, auxPct: double, shorePct: double) : PowerDistribution
+  }
+
+  class Generator {
+    - turbine : Turbine
+    + GenerateElectricity() : double
+  }
+
+  class Turbine {
+    - condenser : Condenser
+    + Spin(secondaryLoop: SecondaryLoop) : double
+  }
+
+  class Condenser {
+    - coolingWaterTemperature : double
+    + Condense(steamVolume: double) : double
+  }
+
+  ShipPowerGrid -down-> "1" Generator
+  Generator -down-> "1" Turbine
+  Turbine -left-> "1" Condenser
+}
+
+package "cooling & safety" {
+  class SecondaryLoop {
+    - steamTemperature : double
+    - isFrozen : bool
+    + GetSteam() : double
+  }
+
+  class AntiFreezeHeater {
+    - isEnabled : bool
+    - powerDrawMw : double
+    + WarmPipelines(loop: SecondaryLoop) : void
+  }
+
+  class SteamGenerator {
+    - secondaryLoop : SecondaryLoop
+    + TransferHeat(primary: PrimaryLoop) : double
+  }
+
+  class PrimaryLoop {
+    - pumps : List<Pump>
+    - coolantTemperature : double
+    + RemoveHeat(core: ReactorCore, amount: double) : double
+  }
+
+  class EmergencyCoolingSystem {
+    - waterReserveLiters : double
+    - pumps : List<Pump>
+    + Activate(core: ReactorCore) : bool
+    + RemoveHeat(core: ReactorCore, amount: double) : double
+  }
+
+  class Pump {
+    - flowRate : double
+    - isDamaged : bool
+    + SetFlowRate(rate: double) : void
+  }
+
+  interface ICoolingSystem {
+    + RemoveHeat(core: ReactorCore, amount: double) : double
+  }
+
+  interface ISafetySystem {
+    + Activate(core: ReactorCore) : bool
+  }
+
+  AntiFreezeHeater .right.> SecondaryLoop
+  SteamGenerator -up-> "1" SecondaryLoop
+
+  SteamGenerator .right.> PrimaryLoop
+  PrimaryLoop -[hidden]down- EmergencyCoolingSystem
+  PrimaryLoop *-down- "2..4" Pump
+  EmergencyCoolingSystem *-down- "2" Pump
+
+  PrimaryLoop .right.|> ICoolingSystem
+  EmergencyCoolingSystem .right.|> ICoolingSystem
+  EmergencyCoolingSystem .right.|> ISafetySystem
+  ICoolingSystem -[hidden]down- ISafetySystem
+}
+
+package "control (Observer Pattern)" {
+  class ControlRoom {
+    - sensors : List<Sensor>
+    - coolingSystems : List<ICoolingSystem>
+    - safetySystems : List<ISafetySystem>
+    - alarmSystem : AlarmSystem
+    + StepControlSystems() : void
+  }
+
+  class AlarmSystem {
+    - activeAlerts : List<string>
+    + Update(sensor: Sensor) : void
+  }
+
+  abstract class Sensor <<Publisher>> {
+    # alarmThreshold : double
+    # measuredValue : double
+    - observers : List<ISensorObserver>
+    + Subscribe(observer: ISensorObserver) : void
+    + Unsubscribe(observer: ISensorObserver) : void
+    + Notify() : void
+    + {abstract} Measure() : double
+  }
+
+  interface ISensorObserver <<Observer>> {
+    + Update(sensor: Sensor) : void
+  }
+
+  class TemperatureSensor {
+    + Measure() : double
+  }
+
+  class PressureSensor {
+    + Measure() : double
+  }
+
+  class RadiationSensor {
+    + Measure() : double
+  }
+
+  ControlRoom *-down- "1" AlarmSystem
+
+  ControlRoom o-right- "1..*" Sensor
+  AlarmSystem .right.|> ISensorObserver
+  Sensor o-down- "0..*" ISensorObserver
+
+  TemperatureSensor -[hidden]down- PressureSensor
+  PressureSensor -[hidden]down- RadiationSensor
+  Sensor <|-right- TemperatureSensor
+  Sensor <|-right- PressureSensor
+  Sensor <|-right- RadiationSensor
+}
+
+' Relacje między pakietami
+Turbine .down.> SecondaryLoop
+ControlRoom o-left- "1..*" ICoolingSystem
+ControlRoom o-left- "1..*" ISafetySystem
+UraniumFuel -[hidden]down- ControlRoom
+ScramEmergencyState -[hidden]down- Sensor
+@enduml

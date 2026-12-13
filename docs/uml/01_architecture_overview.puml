@@ -1,0 +1,91 @@
+@startuml
+skinparam classAttributeIconSize 0
+skinparam nodesep 25
+skinparam ranksep 35
+skinparam linetype ortho
+hide empty members
+hide circle
+
+package "BorealIceworks.UI2D (Raylib-cs)" #F4F6F9 {
+  class RaylibGameWindow {
+    - facade : SimulationFacade
+    + Run() : void
+    + RenderArcticMap() : void
+    + RenderReactorPanel() : void
+    + HandleInput() : void
+  }
+}
+
+package "BorealIceworks.Core (Facade & Root)" #EAF2F8 {
+  class SimulationFacade {
+    - company : Company
+    - map : ArcticMap
+    - commandQueue : TurnCommandQueue
+    + QueueCommand(cmd: IControlCommand) : void
+    + UndoLastCommand() : void
+    + ExecuteNextTurn() : TurnReport
+    + GetTelemetrySnapshot() : ShipTelemetryDto
+    + SaveGame(filePath: string) : void
+    + LoadGame(filePath: string) : void
+  }
+
+  class Company {
+    - name : string
+    - balance : double
+    - ships : List<IcebreakerShip>
+    - captains : List<HiredCaptain>
+    - activeContracts : List<Contract>
+    - factionReputation : Dictionary<FactionType, int>
+    + AddShip(ship: IcebreakerShip) : void
+    + HireCaptain(captain: HiredCaptain) : void
+    + AcceptContract(contract: Contract) : void
+  }
+
+  class IcebreakerShip {
+    - name : string
+    - reactor : Reactor
+    - controlRoom : ControlRoom
+    - hull : IHull
+    - controller : IShipController
+    - repairTeams : List<RepairTeam>
+    + StepTurn(sector: IIceSectorData, weather: WeatherState) : void
+    + SetController(controller: IShipController) : void
+    + UpgradeHull(decorator: HullDecorator) : void
+  }
+
+  class ArcticMap {
+    - segments : List<RouteSegment>
+    - stations : List<PolarStation>
+    + GetSegmentAt(positionKm: double) : RouteSegment
+    + UpdateRadarSurvey(segmentId: int, precision: double) : void
+  }
+}
+
+package "Core Subsystems" {
+  class Reactor
+  class ControlRoom
+  class TurnCommandQueue
+  interface IControlCommand
+  interface IHull
+  interface IShipController
+}
+
+RaylibGameWindow --> SimulationFacade : depends only on facade (DIP)
+SimulationFacade *-- "1" Company
+SimulationFacade *-- "1" ArcticMap
+SimulationFacade *-- "1" TurnCommandQueue
+SimulationFacade ..> IControlCommand
+
+Company o-- "1..*" IcebreakerShip : aggregation
+IcebreakerShip *-- "1" Reactor : composition
+IcebreakerShip *-- "1" ControlRoom : composition
+IcebreakerShip o-- "1" IHull
+IcebreakerShip --> "1" IShipController
+
+note top of RaylibGameWindow
+  SOLID (SRP & DIP):
+  Warstwa 2D nie ma dostępu do klas
+  fizyki reaktora ani statku. Komunikuje
+  się wyłącznie przez SimulationFacade.
+end note
+@enduml

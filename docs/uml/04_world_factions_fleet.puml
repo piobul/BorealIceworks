@@ -1,0 +1,108 @@
+@startuml
+skinparam classAttributeIconSize 0
+skinparam nodesep 25
+skinparam ranksep 35
+skinparam linetype ortho
+hide empty members
+hide circle
+
+package "Factions & Contracts (Abstract Factory)" {
+  interface IFactionMissionFactory <<AbstractFactory>> {
+    + CreateContract(difficulty: int) : Contract
+    + CreateFuelBatch(massKg: double) : Fuel
+  }
+
+  class OilConsortiumFactory {
+    + CreateContract(difficulty: int) : Contract
+    + CreateFuelBatch(massKg: double) : Fuel
+  }
+
+  class TransportLeagueFactory {
+    + CreateContract(difficulty: int) : Contract
+    + CreateFuelBatch(massKg: double) : Fuel
+  }
+
+  class PolarInstituteFactory {
+    + CreateContract(difficulty: int) : Contract
+    + CreateFuelBatch(massKg: double) : Fuel
+  }
+
+  abstract class Contract {
+    # title : string
+    # rewardCredits : double
+    # deadlineTurns : int
+    # faction : FactionType
+    + {abstract} IsCompleted(progress: VoyageProgress) : bool
+    + {abstract} IsFailed(progress: VoyageProgress) : bool
+  }
+
+  class IcebreakingRouteContract {
+    - requiredDistanceKm : double
+    + IsCompleted(progress: VoyageProgress) : bool
+    + IsFailed(progress: VoyageProgress) : bool
+  }
+
+  class ConvoyEscortContract {
+    - escortedVesselMaxSpeed : double
+    - refreezeToleranceTurns : int
+    + IsCompleted(progress: VoyageProgress) : bool
+    + IsFailed(progress: VoyageProgress) : bool
+  }
+
+  class StationPowerSupplyContract {
+    - requiredEnergyMwh : double
+    + IsCompleted(progress: VoyageProgress) : bool
+    + IsFailed(progress: VoyageProgress) : bool
+  }
+}
+
+package "Fleet AI & Control (Strategy Pattern)" {
+  interface IShipController <<Strategy>> {
+    + DecideTurnActions(ship: IcebreakerShip, sector: IIceSectorData) : List<IControlCommand>
+  }
+
+  class ManualPlayerController {
+    - queuedCommands : List<IControlCommand>
+    + DecideTurnActions(ship: IcebreakerShip, sector: IIceSectorData) : List<IControlCommand>
+  }
+
+  class CautiousAICaptainStrategy {
+    - maxSafeCoreTemp : double
+    + DecideTurnActions(ship: IcebreakerShip, sector: IIceSectorData) : List<IControlCommand>
+  }
+
+  class AggressiveAICaptainStrategy {
+    - targetSpeedMultiplier : double
+    + DecideTurnActions(ship: IcebreakerShip, sector: IIceSectorData) : List<IControlCommand>
+  }
+
+  class HiredCaptain {
+    - name : string
+    - dailySalary : double
+    - experienceLevel : int
+    - strategy : IShipController
+    + GetController() : IShipController
+  }
+}
+
+IFactionMissionFactory <|.. OilConsortiumFactory
+IFactionMissionFactory <|.. TransportLeagueFactory
+IFactionMissionFactory <|.. PolarInstituteFactory
+IFactionMissionFactory ..> Contract : creates
+
+Contract <|-- IcebreakingRouteContract
+Contract <|-- ConvoyEscortContract
+Contract <|-- StationPowerSupplyContract
+
+IShipController <|.. ManualPlayerController
+IShipController <|.. CautiousAICaptainStrategy
+IShipController <|.. AggressiveAICaptainStrategy
+HiredCaptain *-- "1" IShipController
+
+note bottom of IFactionMissionFactory
+  Każda frakcja generuje spójny zestaw:
+  np. OilConsortiumFactory tworzy ciężkie kontrakty
+  i dostarcza wydajne paliwo MOXFuel, a PolarInstitute
+  tworzy misje zasilania stacji i bezpieczne UraniumFuel.
+end note
+@enduml
