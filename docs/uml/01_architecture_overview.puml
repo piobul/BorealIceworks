@@ -13,7 +13,7 @@ package "BorealIceworks.UI2D (Raylib-cs)" #F4F6F9 {
     - mapDrawerOpen : bool
     - weatherDrawerOpen : bool
     + Run() : void
-    + UpdateCameraAndDrawers(dt: float) : void
+    + UpdateCameraAndDrawers(realDeltaSeconds: float) : void
     + RenderReactorConsole() : void
     + RenderPullDownNavigationMap() : void
     + RenderPullUpWeatherContractDrawer() : void
@@ -26,21 +26,52 @@ package "BorealIceworks.Core (Facade & Root)" #EAF2F8 {
     - map : ArcticMap
     - weather : WeatherState
     - commandQueue : CommandQueue
-    + Update(deltaTime: double) : void
+    - eventLog : ISimulationEventLog
+    - randomSource : IRandomSource
+    - outcome : VoyageOutcome
+    - accumulatorSeconds : double
+    - fixedStepSeconds : double
+    - maxStepsPerUpdate : int
+    - gameSecondsPerRealSecond : double
+    + Update(realDeltaSeconds: double) : void
+    + Step(fixedDtSeconds: double) : void
     + QueueCommand(cmd: IControlCommand) : void
-    + UndoLastCommand() : void
+    + CommitPendingCommands() : void
+    + UndoLastPendingCommand() : void
     + GetTelemetrySnapshot() : ShipTelemetryDto
+    + GetVoyageOutcome() : VoyageOutcome
     + SaveGame(filePath: string) : void
     + LoadGame(filePath: string) : void
   }
 
+  class ShipTelemetryDto <<record>> {
+    + SimTimeSeconds : double
+    + CoreTemperatureC : double
+    + ThermalPowerMw : double
+    + ElectricalPowerMw : double
+    + HullIntegrity : double
+    + ReactorStateName : string
+    + Outcome : VoyageOutcome
+  }
+
+  enum VoyageOutcome {
+    InProgress
+    Completed
+    FailedMeltdown
+    FailedHullLost
+    FailedDeadline
+  }
+
   class Company {
     - name : string
-    - balance : double
+    - balanceCredits : double
     - ships : List<IcebreakerShip>
     - captains : List<HiredCaptain>
     - activeContracts : List<Contract>
     - factionReputation : Dictionary<FactionType, int>
+    + GetShips() : IReadOnlyList<IcebreakerShip>
+    + GetCaptains() : IReadOnlyList<HiredCaptain>
+    + GetActiveContracts() : IReadOnlyList<Contract>
     + AddShip(ship: IcebreakerShip) : void
     + HireCaptain(captain: HiredCaptain) : void
     + AcceptContract(contract: Contract) : void
@@ -53,7 +84,8 @@ package "BorealIceworks.Core (Facade & Root)" #EAF2F8 {
     - hull : IHull
     - controller : IShipController
     - repairTeams : List<RepairTeam>
-    + StepSimulation(deltaTime: double, sector: IIceSectorData, weather: WeatherState) : void
+    + GetRepairTeams() : IReadOnlyList<RepairTeam>
+    + StepSimulation(fixedDtSeconds: double, sector: IIceSectorData, weather: WeatherState) : void
     + SetController(controller: IShipController) : void
     + UpgradeHull(decorator: HullDecorator) : void
   }
@@ -63,20 +95,43 @@ package "BorealIceworks.Core (Facade & Root)" #EAF2F8 {
     - gridHeight : int
     - sectors : IIceSectorData[,]
     - stations : List<PolarStation>
+    + GetStations() : IReadOnlyList<PolarStation>
     + GetSectorAt(col: int, row: int) : IIceSectorData
     + TriggerActiveSonarScan(col: int, row: int, precision: double) : void
   }
 
   class WeatherState {
     - ambientTemperatureC : double
-    - windSpeedKnots : double
+    - windSpeedMs : double
     - isBlizzard : bool
+    - randomSource : IRandomSource
     + GetPipelineHeatLossMultiplier() : double
     + GetWakeRefreezeRate() : double
   }
 }
 
-package "Core Subsystems" {
+package "Core Infrastructure & Subsystems" {
+  interface ISimulationEventLog {
+    + Record(e: SimulationEvent) : void
+    + Events : IReadOnlyList<SimulationEvent>
+  }
+
+  class SimulationEvent <<record>> {
+    + SimTimeSeconds : double
+    + Category : string
+    + Severity : string
+    + Message : string
+  }
+
+  interface IRandomSource {
+    + NextDouble() : double
+  }
+
+  class SeededRandomSource {
+    - seed : int
+    + NextDouble() : double
+  }
+
   class Reactor
   class ControlRoom
   class CommandQueue
@@ -86,11 +141,19 @@ package "Core Subsystems" {
 }
 
 RaylibGameWindow --> SimulationFacade : depends only on facade (DIP)
+SimulationFacade ..> ShipTelemetryDto : produces immutable record
+SimulationFacade *-- "1" VoyageOutcome
 SimulationFacade *-- "1" Company
 SimulationFacade *-- "1" ArcticMap
 SimulationFacade *-- "1" WeatherState
 SimulationFacade *-- "1" CommandQueue
+SimulationFacade --> "1" ISimulationEventLog
+SimulationFacade --> "1" IRandomSource
 SimulationFacade ..> IControlCommand
+
+ISimulationEventLog ..> SimulationEvent : records
+SeededRandomSource ..|> IRandomSource
+WeatherState --> "1" IRandomSource
 
 Company o-- "1..*" IcebreakerShip : aggregation
 IcebreakerShip *-- "1" Reactor : composition
@@ -102,6 +165,15 @@ note top of RaylibGameWindow
   SOLID (SRP & DIP):
   2D presentation layer uses Raylib Camera2D
   and ScissorMode for the interactive map,
-  communicating strictly via SimulationFacade.
+  communicating strictly via SimulationFacade
+  and immutable ShipTelemetryDto snapshots.
+end note
+
+note right of SimulationFacade
+  Fixed timestep (D1):
+  Update(realDeltaSeconds) feeds an accumulator
+  (FixedStepSeconds = 1.0, MaxStepsPerUpdate = 20)
+  and invokes Step(fixedDtSeconds).
+  savegame.json carries schemaVersion = 1 (D7).
 end note
 @enduml

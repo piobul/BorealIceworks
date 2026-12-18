@@ -30,27 +30,27 @@ package "Factions & Contracts (Abstract Factory)" {
   abstract class Contract {
     # title : string
     # rewardCredits : double
-    # deadlineTurns : int
+    # deadlineSeconds : double
     # faction : FactionType
     + {abstract} IsCompleted(progress: VoyageProgress) : bool
     + {abstract} IsFailed(progress: VoyageProgress) : bool
   }
 
   class IcebreakingRouteContract {
-    - requiredDistanceKm : double
+    - requiredDistanceMeters : double
     + IsCompleted(progress: VoyageProgress) : bool
     + IsFailed(progress: VoyageProgress) : bool
   }
 
   class ConvoyEscortContract {
-    - escortedVesselMaxSpeed : double
-    - refreezeToleranceTurns : int
+    - escortedVesselMaxSpeedMs : double
+    - refreezeToleranceSeconds : double
     + IsCompleted(progress: VoyageProgress) : bool
     + IsFailed(progress: VoyageProgress) : bool
   }
 
   class StationPowerSupplyContract {
-    - requiredEnergyMwh : double
+    - requiredEnergyMj : double
     + IsCompleted(progress: VoyageProgress) : bool
     + IsFailed(progress: VoyageProgress) : bool
   }
@@ -58,27 +58,27 @@ package "Factions & Contracts (Abstract Factory)" {
 
 package "Fleet AI & Control (Strategy Pattern)" {
   interface IShipController <<Strategy>> {
-    + DecideTurnActions(ship: IcebreakerShip, sector: IIceSectorData) : List<IControlCommand>
+    + DecideActions(ship: IcebreakerShip, sector: IIceSectorData, simTimeSeconds: double) : IReadOnlyList<IControlCommand>
   }
 
   class ManualPlayerController {
     - queuedCommands : List<IControlCommand>
-    + DecideTurnActions(ship: IcebreakerShip, sector: IIceSectorData) : List<IControlCommand>
+    + DecideActions(ship: IcebreakerShip, sector: IIceSectorData, simTimeSeconds: double) : IReadOnlyList<IControlCommand>
   }
 
   class CautiousAICaptainStrategy {
-    - maxSafeCoreTemp : double
-    + DecideTurnActions(ship: IcebreakerShip, sector: IIceSectorData) : List<IControlCommand>
+    - maxSafeCoreTempC : double
+    + DecideActions(ship: IcebreakerShip, sector: IIceSectorData, simTimeSeconds: double) : IReadOnlyList<IControlCommand>
   }
 
   class AggressiveAICaptainStrategy {
     - targetSpeedMultiplier : double
-    + DecideTurnActions(ship: IcebreakerShip, sector: IIceSectorData) : List<IControlCommand>
+    + DecideActions(ship: IcebreakerShip, sector: IIceSectorData, simTimeSeconds: double) : IReadOnlyList<IControlCommand>
   }
 
   class HiredCaptain {
     - name : string
-    - dailySalary : double
+    - salaryCreditsPerSecond : double
     - experienceLevel : int
     - strategy : IShipController
     + GetController() : IShipController
@@ -100,9 +100,17 @@ IShipController <|.. AggressiveAICaptainStrategy
 HiredCaptain *-- "1" IShipController
 
 note bottom of IFactionMissionFactory
-  Każda frakcja generuje spójny zestaw:
-  np. OilConsortiumFactory tworzy ciężkie kontrakty
-  i dostarcza wydajne paliwo MOXFuel, a PolarInstitute
-  tworzy misje zasilania stacji i bezpieczne UraniumFuel.
+  Each faction produces a cohesive contract and fuel bundle (D11):
+  OilConsortiumFactory creates IcebreakingRouteContract (high reward,
+  tight deadlineSeconds) with high-output MOXFuel (more waste, faster xenon);
+  TransportLeagueFactory creates ConvoyEscortContract with standard UraniumFuel;
+  PolarInstituteFactory creates StationPowerSupplyContract (long deadlineSeconds)
+  with low-enriched UraniumFuel and lower operational risk.
+end note
+
+note bottom of CautiousAICaptainStrategy
+  Phase 2 (D12): AI captains and hiring
+  are deferred beyond the Stage-3 MVP.
+  MVP uses ManualPlayerController only.
 end note
 @enduml

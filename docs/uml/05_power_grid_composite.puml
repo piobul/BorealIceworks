@@ -1,0 +1,96 @@
+@startuml
+skinparam classAttributeIconSize 0
+skinparam nodesep 25
+skinparam ranksep 35
+skinparam linetype ortho
+hide empty members
+hide circle
+
+package "Power Grid (Composite Pattern)" #FEF9E7 {
+  interface IPowerConsumer <<Component>> {
+    + GetRequiredPowerMw() : double
+    + AllocatePowerMw(availableMw: double) : double
+    + Priority : int
+  }
+
+  class PropulsionMotor <<Leaf>> {
+    - requiredPowerMw : double
+    - allocatedPowerMw : double
+    - priority : int
+    + Priority : int
+    + GetRequiredPowerMw() : double
+    + AllocatePowerMw(availableMw: double) : double
+  }
+
+  class AntiFreezeHeater <<Leaf>> {
+    - isEnabled : bool
+    - requiredPowerMw : double
+    - allocatedPowerMw : double
+    - priority : int
+    + Priority : int
+    + GetRequiredPowerMw() : double
+    + AllocatePowerMw(availableMw: double) : double
+    + WarmPipelines(loop: SecondaryLoop, fixedDtSeconds: double) : void
+  }
+
+  class RadarSystem <<Leaf>> {
+    - activeScanEnabled : bool
+    - requiredPowerMw : double
+    - allocatedPowerMw : double
+    - priority : int
+    + Priority : int
+    + GetRequiredPowerMw() : double
+    + AllocatePowerMw(availableMw: double) : double
+  }
+
+  class PowerSubsystemGroup <<Composite>> {
+    - name : string
+    - priority : int
+    - children : List<IPowerConsumer>
+    + Priority : int
+    + Add(consumer: IPowerConsumer) : void
+    + Remove(consumer: IPowerConsumer) : void
+    + GetChildren() : IReadOnlyList<IPowerConsumer>
+    + GetRequiredPowerMw() : double
+    + AllocatePowerMw(availableMw: double) : double
+  }
+
+  class ShipPowerGrid <<Client>> {
+    - generator : Generator
+    - totalAvailableMw : double
+    - rootConsumer : IPowerConsumer
+    + GetConsumers() : IReadOnlyList<IPowerConsumer>
+    + AllocatePower(availableMw: double) : PowerDistribution
+  }
+}
+
+package "Connected Subsystems (from 02_reactor_and_state.puml)" #EAF2F8 {
+  class Generator {
+    + GenerateElectricityMw() : double
+  }
+
+  class SecondaryLoop {
+    - steamTemperatureC : double
+    - isFrozen : bool
+  }
+}
+
+PropulsionMotor ..|> IPowerConsumer
+AntiFreezeHeater ..|> IPowerConsumer
+RadarSystem ..|> IPowerConsumer
+PowerSubsystemGroup ..|> IPowerConsumer
+PowerSubsystemGroup o-- "0..*" IPowerConsumer : children
+
+ShipPowerGrid *-- "1" IPowerConsumer : root
+ShipPowerGrid --> "1" Generator
+AntiFreezeHeater ..> SecondaryLoop : warms pipelines
+
+note bottom of ShipPowerGrid
+  Load shedding (D9):
+  Both single devices and nested PowerSubsystemGroup nodes
+  implement IPowerConsumer. When demand exceeds available MWe,
+  ShipPowerGrid sheds load starting from the lowest Priority
+  consumer upwards. AntiFreezeHeater keeps its SecondaryLoop
+  relation from 02_reactor_and_state.puml.
+end note
+@enduml

@@ -7,26 +7,30 @@ hide empty members
 hide circle
 
 package "Ice & Fog of War (Proxy Pattern)" {
+  interface IRandomSource {
+    + NextDouble() : double
+  }
+
   interface IIceTerrain {
-    + CalculateRequiredPower(targetSpeed: double) : double
+    + CalculateRequiredPowerMw(targetSpeedMs: double) : double
     + CalculateHullWear(hullArmor: double) : double
   }
 
   class YoungIce {
     - thicknessMeters : double
-    + CalculateRequiredPower(targetSpeed: double) : double
+    + CalculateRequiredPowerMw(targetSpeedMs: double) : double
     + CalculateHullWear(hullArmor: double) : double
   }
 
   class MultiYearIce {
     - thicknessMeters : double
-    + CalculateRequiredPower(targetSpeed: double) : double
+    + CalculateRequiredPowerMw(targetSpeedMs: double) : double
     + CalculateHullWear(hullArmor: double) : double
   }
 
   class IceRidge {
     - ridgeHeightMeters : double
-    + CalculateRequiredPower(targetSpeed: double) : double
+    + CalculateRequiredPowerMw(targetSpeedMs: double) : double
     + CalculateHullWear(hullArmor: double) : double
   }
 
@@ -48,6 +52,7 @@ package "Ice & Fog of War (Proxy Pattern)" {
 
   class RadarFogOfWarProxy <<Proxy>> {
     - realSector : RealIceSector
+    - randomSource : IRandomSource
     - radarPrecision : double
     - isPreviouslyExplored : bool
     + GetEstimatedIceThickness() : double
@@ -58,7 +63,7 @@ package "Ice & Fog of War (Proxy Pattern)" {
 
 package "Ship Hull Upgrades (Decorator Pattern)" {
   interface IHull <<Component>> {
-    + GetIceBreakingPower() : double
+    + GetIceBreakingPowerMw() : double
     + GetThermalInsulation() : double
     + GetRadarPrecision() : double
     + TakeDamage(wear: double) : void
@@ -66,7 +71,7 @@ package "Ship Hull Upgrades (Decorator Pattern)" {
 
   class StandardHull {
     - integrity : double
-    + GetIceBreakingPower() : double
+    + GetIceBreakingPowerMw() : double
     + GetThermalInsulation() : double
     + GetRadarPrecision() : double
     + TakeDamage(wear: double) : void
@@ -75,32 +80,37 @@ package "Ship Hull Upgrades (Decorator Pattern)" {
   abstract class HullDecorator <<Decorator>> {
     # wrappedHull : IHull
     + HullDecorator(hull: IHull)
-    + {abstract} GetIceBreakingPower() : double
+    + {abstract} GetIceBreakingPowerMw() : double
     + {abstract} GetThermalInsulation() : double
     + {abstract} GetRadarPrecision() : double
     + TakeDamage(wear: double) : void
   }
 
   class ReinforcedBowDecorator {
-    + GetIceBreakingPower() : double
+    + GetIceBreakingPowerMw() : double
     + GetThermalInsulation() : double
     + GetRadarPrecision() : double
   }
 
   class ThermalInsulationDecorator {
-    + GetIceBreakingPower() : double
+    + GetIceBreakingPowerMw() : double
     + GetThermalInsulation() : double
     + GetRadarPrecision() : double
   }
 
   class SonarArrayDecorator {
-    + GetIceBreakingPower() : double
+    + GetIceBreakingPowerMw() : double
     + GetThermalInsulation() : double
     + GetRadarPrecision() : double
   }
 }
 
 package "Emergencies & Operator Commands (Command Pattern)" {
+  interface ISimulationEventLog {
+    + Record(e: SimulationEvent) : void
+    + Events : IReadOnlyList<SimulationEvent>
+  }
+
   interface IEmergencyEvent {
     + ApplyEffect(ship: IcebreakerShip) : void
     + TryResolve(team: RepairTeam) : bool
@@ -136,10 +146,15 @@ package "Emergencies & Operator Commands (Command Pattern)" {
     + GetDescription() : string
   }
 
+  class CommandLogEntry <<record>> {
+    + SimTimeSeconds : double
+    + Description : string
+  }
+
   class AdjustControlRodsCommand {
     - reactor : Reactor
-    - newLevel : double
-    - previousLevel : double
+    - newLevelRatio : double
+    - previousLevelRatio : double
     + Execute() : void
     + Undo() : void
     + GetDescription() : string
@@ -147,8 +162,8 @@ package "Emergencies & Operator Commands (Command Pattern)" {
 
   class SetPumpFlowCommand {
     - pump : Pump
-    - newFlow : double
-    - previousFlow : double
+    - newFlowRatio : double
+    - previousFlowRatio : double
     + Execute() : void
     + Undo() : void
     + GetDescription() : string
@@ -162,11 +177,14 @@ package "Emergencies & Operator Commands (Command Pattern)" {
   }
 
   class CommandQueue <<Invoker>> {
-    - pendingCommands : Stack<IControlCommand>
-    - blackBoxHistory : List<string>
-    + EnqueueAndExecute(cmd: IControlCommand, simTime: double) : void
-    + UndoLast() : void
-    + GetBlackBoxLog() : List<string>
+    - pendingCommands : List<IControlCommand>
+    - executedHistory : List<CommandLogEntry>
+    - eventLog : ISimulationEventLog
+    + Enqueue(cmd: IControlCommand) : void
+    + CommitPending(simTimeSeconds: double) : void
+    + UndoLastPending() : void
+    + GetPendingCommands() : IReadOnlyList<IControlCommand>
+    + GetExecutedHistory() : IReadOnlyList<CommandLogEntry>
   }
 }
 
@@ -177,6 +195,7 @@ RealIceSector --> "1" IIceTerrain
 IIceSectorData <|.. RealIceSector
 IIceSectorData <|.. RadarFogOfWarProxy
 RadarFogOfWarProxy o-- "1" RealIceSector
+RadarFogOfWarProxy --> "1" IRandomSource
 
 IHull <|.. StandardHull
 IHull <|.. HullDecorator
@@ -194,4 +213,13 @@ IControlCommand <|.. AdjustControlRodsCommand
 IControlCommand <|.. SetPumpFlowCommand
 IControlCommand <|.. ToggleAntiFreezeHeaterCommand
 CommandQueue o-- "0..*" IControlCommand
+CommandQueue *-- "0..*" CommandLogEntry
+CommandQueue --> "1" ISimulationEventLog
+
+note bottom of CommandQueue
+  Pause-friendly lifecycle (D5):
+  Paused mode queues into pendingCommands (UndoLastPending allowed).
+  Resume or Commit calls CommitPending(simTimeSeconds), executing
+  commands in order and logging them to executedHistory and eventLog.
+end note
 @enduml

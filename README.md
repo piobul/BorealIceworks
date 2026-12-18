@@ -1,31 +1,38 @@
 # Boreal Iceworks
 > *Keep the Core Cool. Keep the Route Open.*
 
-A real-time (with tactical active pause) nuclear icebreaker reactor operator and Arctic logistics simulator built in C# with a 16-bit pixel-art 2D interface (`Raylib-cs`).
+A real-time (with tactical active pause and fixed physics timestep) nuclear icebreaker reactor operator and Arctic logistics simulator built in C# with a 16-bit pixel-art 2D interface (`Raylib-cs`).
 
 ---
 
 ## Overview
 
-In **Boreal Iceworks**, you manage a private Arctic shipping company operating nuclear-powered icebreakers across privatized polar routes. Gameplay runs in **real time with active pause (`Space`) and speed controls (`1x` / `2x` / `3x`)**, combining two tightly coupled layers:
+In **Boreal Iceworks**, you operate a nuclear-powered icebreaker for a private Arctic shipping company across privatized polar routes. Gameplay runs in **real time with active pause / planning mode (`Space`) and speed controls (`1x` / `2x` / `3x`)**, driven by a fixed-step physics accumulator (`FixedStepSeconds = 1.0`, `GameSecondsPerRealSecond = 60` by default):
 
-* **Reactor Engineering & Ship Power Grid (Base Console):** Regulate control rod insertion, primary and secondary coolant pumps, anti-freeze pipeline heaters, condenser backflushing, and electrical power distribution across propulsion, auxiliary heating, radar/sonar, and shore-power connections for remote polar stations.
-* **Interactive Arctic Navigation, Weather & Fleet Management:** Open the pull-down navigation chart (`TAB` / `M`) to pan, zoom, scan unknown ice sectors (*Fog of War*), and plot waypoints across a fine-grained polar grid. Pull up the environmental & contract drawer (`C` / `W`) to monitor blizzards, sub-zero temperatures, hull icing, and contract deadlines for three rival factions (*Oil Consortium*, *Transport League*, *Polar Institute*).
+* **Reactor Engineering & Ship Power Grid (Base Console):** Regulate control rod insertion, primary coolant pumps, anti-freeze pipeline heaters, and priority-based electrical power distribution (`Composite` pattern) across propulsion, heating, and radar/sonar.
+* **Interactive Arctic Navigation & Weather Drawers:** Open the pull-down navigation chart (`TAB` / `M`) to pan, zoom, and inspect ice sectors under *Fog of War* uncertainty (`Proxy` pattern). Pull up the environmental and contract drawer (`C` / `W`) to monitor sub-zero temperatures, blizzards, hull icing, and contract deadlines in simulation seconds.
+
+### MVP Scope Freeze (Stage 3 vs. Phase 2)
+* **Stage-3 MVP (in scope):** 1 icebreaker ship, 1 nuclear reactor, manual player control, playable `IcebreakingRouteContract`, and a simplified Arctic grid map.
+* **Phase 2 (deferred):** AI captains, frazil ice condenser clogging, wake refreezing, port market/trading, polar overview minimap, and audio/sound effects.
+
+See [`docs/decisions.md`](docs/decisions.md) (D1–D12) for all recorded architectural decisions and plain-language rationale.
 
 ---
 
-## Architecture & Design Patterns
+## Architecture & Design Patterns (9 Patterns)
 
-The codebase follows **SOLID** principles, maintaining strict separation between the domain simulation engine (`BorealIceworks.Core`) and the presentation layer (`BorealIceworks.UI2D`):
+The codebase follows **SOLID** principles with strict separation between the deterministic domain engine (`BorealIceworks.Core`) and the presentation layer (`BorealIceworks.UI2D`). All physical constants use **SI units** loaded from JSON (`data/physics.json`), randomness is injected via `IRandomSource`, and domain events flow into a single `ISimulationEventLog`.
 
-* **State (`IReactorState` – Primary Pattern):** Encapsulates reactor physics and control interlocks across operational states (`ColdShutdownState`, `NormalOperationState`, `OverheatingAlertState`, `FrozenLoopState`, `ScramEmergencyState`).
-* **Observer (`ISensorObserver`):** Decouples physical sensors (`TemperatureSensor`, `PressureSensor`, `RadiationSensor`) from the central `AlarmSystem` and telemetry HUD.
-* **Facade (`SimulationFacade`):** Provides a single entry point (`Update(deltaTime)`, `QueueCommand`, `GetTelemetrySnapshot`) for the 2D UI layer.
-* **Command (`IControlCommand`):** Supports tactical command queueing during active pause, `Undo` before committing, and timestamped post-voyage "Black Box" logging.
-* **Decorator (`IHull` / `HullDecorator`):** Enables modular, layered hull upgrades (`ReinforcedBowDecorator`, `ThermalInsulationDecorator`, `SonarArrayDecorator`).
-* **Proxy (`RadarFogOfWarProxy`):** Controls access to true ice thickness data (`RealIceSector`), simulating radar/sonar measurement error margins.
-* **Strategy (`IShipController`):** Allows seamless switching between manual player control and autonomous AI captain behaviors.
-* **Abstract Factory (`IFactionMissionFactory`):** Generates cohesive bundles of contracts and nuclear fuel batches (`UraniumFuel`, `MOXFuel`) tailored to each faction.
+1. **State (`IReactorState` – Primary Pattern):** Encapsulates reactor physics and control interlocks across `ColdShutdownState`, `NormalOperationState`, `OverheatingAlertState`, `FrozenLoopState`, and `ScramEmergencyState` (with deferred state transitions applied at the start of the next step).
+2. **Observer (`ISensorObserver`):** Decouples physical sensors (`TemperatureSensor`, `PressureSensor`, `RadiationSensor`) from `AlarmSystem` and `BlackBoxLogger`, both recording to `ISimulationEventLog`.
+3. **Facade (`SimulationFacade`):** Single entry point for the 2D UI (`Update(realDeltaSeconds)`, `QueueCommand`, `CommitPendingCommands`, `UndoLastPendingCommand`, `GetTelemetrySnapshot`, `GetVoyageOutcome`, `SaveGame`, `LoadGame`).
+4. **Command (`IControlCommand` / `CommandQueue`):** Queues pending operator commands in pause/planning mode with `UndoLastPending()` before commit, and logs committed commands with timestamps for the Black Box debrief.
+5. **Decorator (`IHull` / `HullDecorator`):** Modular, layered hull upgrades (`ReinforcedBowDecorator`, `ThermalInsulationDecorator`, `SonarArrayDecorator`).
+6. **Proxy (`IIceSectorData` / `RadarFogOfWarProxy`):** Wraps `RealIceSector` to mask true ice thickness with seeded radar/sonar uncertainty margins.
+7. **Strategy (`IShipController`):** Swaps cleanly between `ManualPlayerController` and AI captain strategies (`CautiousAICaptainStrategy`, `AggressiveAICaptainStrategy` – Phase 2).
+8. **Abstract Factory (`IFactionMissionFactory`):** Generates cohesive bundles of contracts and nuclear fuel batches (`UraniumFuel`, `MOXFuel`) tailored to each of the three factions (*Oil Consortium*, *Transport League*, *Polar Institute*).
+9. **Composite (`IPowerConsumer` / `PowerSubsystemGroup`):** Unifies single electrical consumers (`PropulsionMotor`, `AntiFreezeHeater`, `RadarSystem`) and grouped subsystems so `ShipPowerGrid` sheds load from lowest priority upwards when demand exceeds available `MWe`.
 
 ---
 
@@ -35,18 +42,19 @@ The codebase follows **SOLID** principles, maintaining strict separation between
 BorealIceworks/
 ├── BorealIceworks.sln          # .NET solution file
 ├── README.md
-├── docs/                       # Design docs, UI spec, concept screenshots, and PlantUML diagrams
-│   ├── game_design_document.md
+├── docs/                       # Design docs, ADRs, UI spec, screenshots, and PlantUML diagrams
+│   ├── decisions.md            # Architecture decisions D1–D12 and naming unification table
+│   ├── game_design_document.md # Core mechanics, faction differences, end states, MVP freeze
 │   ├── tech_architecture_plan.md
 │   ├── ui_design_spec.md
-│   ├── screenshots/            # UI concept art & development screenshots
-│   └── uml/                    # PlantUML architecture & class diagrams
-├── data/                       # External JSON configuration (contracts, factions, sectors)
+│   ├── screenshots/            # UI concept mockups & development screenshots
+│   └── uml/                    # 5 PlantUML class & architecture diagrams (01–05)
+├── data/                       # External JSON configuration (physics, contracts, factions, sectors)
 ├── src/
-│   ├── BorealIceworks.Core/    # Core simulation engine (C# Class Library, zero UI dependencies)
+│   ├── BorealIceworks.Core/    # Pure simulation engine (zero UI dependencies, no system clock/Random)
 │   └── BorealIceworks.UI2D/    # 2D pixel-art graphical client (Raylib-cs)
 └── tests/
-    └── BorealIceworks.Tests/   # Unit tests (xUnit)
+    └── BorealIceworks.Tests/   # Deterministic unit tests (xUnit)
 ```
 
 ---

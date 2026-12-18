@@ -15,11 +15,11 @@ package "core & State Pattern" {
   }
 
   note top of IReactorState
-    Główny wzorzec (Etap 2):
-    Zamiast enum ReactorState i piętrowych ifów,
-    każdy stan enkapsuluje własną fizykę oraz
-    blokady (np. FrozenLoopState blokuje parę,
-    a ScramEmergencyState wysuwanie prętów).
+    Primary pattern (Stage 2/3, D10):
+    Instead of a ReactorState enum and nested if/else branches,
+    each state encapsulates its own physics and interlocks
+    (e.g. FrozenLoopState blocks secondary steam flow,
+    ScramEmergencyState blocks control-rod withdrawal).
   end note
 
   class ColdShutdownState #D5F5E3 {
@@ -66,54 +66,57 @@ package "core & State Pattern" {
     - core : ReactorCore
     - moderator : Moderator
     - currentState : IReactorState
-    - xenonPoisoning : double
+    - pendingState : IReactorState
+    - xenonPoisoningRatio : double
+    - eventLog : ISimulationEventLog
     + SetState(newState: IReactorState) : void
+    + ApplyPendingState() : void
     + UpdateTick(context: ReactorContext) : void
-    + AdjustControlRods(level: double) : bool
+    + AdjustControlRods(levelRatio: double) : bool
     + TriggerScram() : void
-    + GetThermalOutput() : double
+    + GetThermalPowerMw() : double
   }
 
   abstract class Fuel {
     # massKg : double
-    # enrichment : double
-    + {abstract} GetThermalPower() : double
+    # enrichmentRatio : double
+    + {abstract} GetThermalPowerMw() : double
   }
 
   class UraniumFuel {
     - uraniumType : string
-    + GetThermalPower() : double
+    + GetThermalPowerMw() : double
   }
 
   class MOXFuel {
-    - plutoniumShare : double
-    + GetThermalPower() : double
+    - plutoniumShareRatio : double
+    + GetThermalPowerMw() : double
   }
 
   class RadioactiveWaste {
     - activityBq : double
-    - halfLifeYears : double
-    + GetRemainingActivity(years: int) : double
+    - halfLifeSeconds : double
+    + GetRemainingActivity(elapsedSeconds: double) : double
   }
 
   class FuelRod {
     - fuel : Fuel
-    - temperature : double
-    + Heat(flux: double) : void
-    + Cool(removedHeat: double) : void
+    - temperatureC : double
+    + Heat(fluxPowerMw: double, fixedDtSeconds: double) : void
+    + Cool(removedHeatMw: double, fixedDtSeconds: double) : void
   }
 
   class ControlRod {
-    - insertionLevel : double
-    + Insert(level: double) : void
+    - insertionRatio : double
+    + Insert(levelRatio: double) : void
   }
 
   class ReactorCore {
     - fuelRods : List<FuelRod>
     - controlRods : List<ControlRod>
-    + GetTotalThermalPower() : double
+    + GetTotalThermalPowerMw() : double
     + Scram() : void
-    + UnloadSpentRods() : List<RadioactiveWaste>
+    + UnloadSpentRods() : IReadOnlyList<RadioactiveWaste>
   }
 
   ColdShutdownState -[hidden]down- NormalOperationState
@@ -140,15 +143,19 @@ package "core & State Pattern" {
 }
 
 package "power (Ship Grid)" {
+  interface IPowerConsumer <<Component>>
+
   class ShipPowerGrid {
     - generator : Generator
     - totalAvailableMw : double
-    + AllocatePower(propulsionPct: double, auxPct: double, shorePct: double) : PowerDistribution
+    - rootConsumer : IPowerConsumer
+    + GetConsumers() : IReadOnlyList<IPowerConsumer>
+    + AllocatePower(availableMw: double) : PowerDistribution
   }
 
   class Generator {
     - turbine : Turbine
-    + GenerateElectricity() : double
+    + GenerateElectricityMw() : double
   }
 
   class Turbine {
@@ -157,60 +164,67 @@ package "power (Ship Grid)" {
   }
 
   class Condenser {
-    - coolingWaterTemperature : double
-    + Condense(steamVolume: double) : double
+    - coolingWaterTemperatureC : double
+    + Condense(steamMassKg: double) : double
   }
 
   ShipPowerGrid -down-> "1" Generator
+  ShipPowerGrid *-- "1" IPowerConsumer
   Generator -down-> "1" Turbine
   Turbine -left-> "1" Condenser
 }
 
 package "cooling & safety" {
   class SecondaryLoop {
-    - steamTemperature : double
+    - steamTemperatureC : double
     - isFrozen : bool
-    + GetSteam() : double
+    + GetSteamMassKg() : double
   }
 
   class AntiFreezeHeater {
     - isEnabled : bool
-    - powerDrawMw : double
-    + WarmPipelines(loop: SecondaryLoop) : void
+    - requiredPowerMw : double
+    - allocatedPowerMw : double
+    - priority : int
+    + Priority : int
+    + GetRequiredPowerMw() : double
+    + AllocatePowerMw(availableMw: double) : double
+    + WarmPipelines(loop: SecondaryLoop, fixedDtSeconds: double) : void
   }
 
   class SteamGenerator {
     - secondaryLoop : SecondaryLoop
-    + TransferHeat(primary: PrimaryLoop) : double
+    + TransferHeatMw(primary: PrimaryLoop, fixedDtSeconds: double) : double
   }
 
   class PrimaryLoop {
     - pumps : List<Pump>
-    - coolantTemperature : double
-    + RemoveHeat(core: ReactorCore, amount: double) : double
+    - coolantTemperatureC : double
+    + RemoveHeat(core: ReactorCore, amountMw: double) : double
   }
 
   class EmergencyCoolingSystem {
-    - waterReserveLiters : double
+    - waterReserveKg : double
     - pumps : List<Pump>
     + Activate(core: ReactorCore) : bool
-    + RemoveHeat(core: ReactorCore, amount: double) : double
+    + RemoveHeat(core: ReactorCore, amountMw: double) : double
   }
 
   class Pump {
-    - flowRate : double
+    - flowRateRatio : double
     - isDamaged : bool
-    + SetFlowRate(rate: double) : void
+    + SetFlowRate(rateRatio: double) : void
   }
 
   interface ICoolingSystem {
-    + RemoveHeat(core: ReactorCore, amount: double) : double
+    + RemoveHeat(core: ReactorCore, amountMw: double) : double
   }
 
   interface ISafetySystem {
     + Activate(core: ReactorCore) : bool
   }
 
+  AntiFreezeHeater ..|> IPowerConsumer
   AntiFreezeHeater .right.> SecondaryLoop
   SteamGenerator -up-> "1" SecondaryLoop
 
@@ -226,16 +240,27 @@ package "cooling & safety" {
 }
 
 package "control (Observer Pattern)" {
+  interface ISimulationEventLog {
+    + Record(e: SimulationEvent) : void
+    + Events : IReadOnlyList<SimulationEvent>
+  }
+
   class ControlRoom {
     - sensors : List<Sensor>
     - coolingSystems : List<ICoolingSystem>
     - safetySystems : List<ISafetySystem>
     - alarmSystem : AlarmSystem
-    + StepControlSystems() : void
+    + GetSensors() : IReadOnlyList<Sensor>
+    + StepControlSystems(fixedDtSeconds: double) : void
   }
 
   class AlarmSystem {
-    - activeAlerts : List<string>
+    - eventLog : ISimulationEventLog
+    + Update(sensor: Sensor) : void
+  }
+
+  class BlackBoxLogger {
+    - eventLog : ISimulationEventLog
     + Update(sensor: Sensor) : void
   }
 
@@ -266,9 +291,12 @@ package "control (Observer Pattern)" {
   }
 
   ControlRoom *-down- "1" AlarmSystem
-
   ControlRoom o-right- "1..*" Sensor
   AlarmSystem .right.|> ISensorObserver
+  BlackBoxLogger .right.|> ISensorObserver
+  AlarmSystem --> "1" ISimulationEventLog
+  BlackBoxLogger --> "1" ISimulationEventLog
+  Reactor --> "1" ISimulationEventLog
   Sensor o-down- "0..*" ISensorObserver
 
   TemperatureSensor -[hidden]down- PressureSensor
@@ -278,10 +306,17 @@ package "control (Observer Pattern)" {
   Sensor <|-right- RadiationSensor
 }
 
-' Relacje między pakietami
+' Cross-package relationships
 Turbine .down.> SecondaryLoop
 ControlRoom o-left- "1..*" ICoolingSystem
 ControlRoom o-left- "1..*" ISafetySystem
 UraniumFuel -[hidden]down- ControlRoom
 ScramEmergencyState -[hidden]down- Sensor
+
+note bottom of Reactor
+  Deferred state switch (D6):
+  SetState() stores pendingState only.
+  ApplyPendingState() executes at the start
+  of the next fixed simulation step.
+end note
 @enduml
