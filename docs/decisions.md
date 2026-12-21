@@ -5,99 +5,97 @@ This document records the core architectural and design decisions for **Boreal I
 **Source-of-truth priority on documentation conflicts:**
 1. PlantUML diagrams (`docs/uml/*.puml`)
 2. English Markdown documentation (`README.md`, `docs/*.md`)
-3. Legacy Polish architecture file (`docs/architektura_techniczna_projektu_icebreaker_inc.md`, marked superseded)
+3. Legacy Polish architecture file (`docs/old/architektura_techniczna_projektu_icebreaker_inc.md`, marked superseded)
 
 ---
 
 ## Decisions
 
 ### D1. Fixed Physics Timestep with Accumulator
-* **Decision:** `SimulationFacade.Update(realDeltaSeconds)` never feeds raw frame time directly into physics. It adds `realDeltaSeconds * speedMultiplier * GameSecondsPerRealSecond` to an internal accumulator (`accumulatorSeconds`) and runs physics in constant increments of `FixedStepSeconds` (default: `1.0` simulation second) while `accumulatorSeconds >= FixedStepSeconds`. Processing per frame is capped at `MaxStepsPerUpdate` (default: `20`); if the cap is reached, excess accumulated time is discarded and a warning is recorded in `ISimulationEventLog`. While paused, nothing is added to the accumulator.
+* **Decision:** `SimulationFacade.Update(realDeltaSeconds)` never feeds raw frame time directly into physics. It adds `realDeltaSeconds * speedMultiplier * GameSecondsPerRealSecond` to an internal accumulator (`accumulatorSeconds`) and runs physics in constant increments of `FixedStepSeconds` (default: `1.0` simulation second) while `accumulatorSeconds >= FixedStepSeconds`. Processing per frame is capped at `MaxStepsPerUpdate` (default: `20`); if the cap is reached, excess accumulated time is discarded and a warning is recorded once per overflow episode in `ISimulationEventLog`. While paused, nothing is added to the accumulator.
 * **In plain words:** Physics always moves forward in equal small slices, regardless of how fast or slow the computer renders frames. A sudden lag spike cannot destabilize or explode the reactor math.
 * **Why:** Guarantees determinism, repeatability in automated tests (the same inputs always produce the same state), safe `1x` / `2x` / `3x` speed multipliers, and protection against large frame-time spikes.
-* **Consequence for code:** Every physics method in `BorealIceworks.Core` accepts a fixed `dt` (`fixedDtSeconds`) and never reads the system clock.
+* **Consequence for code:** Every physics method in `BorealIceworks.Core` accepts a fixed `dt` (`fixedDtSeconds`) or reads it from `ReactorContext` and never reads the system clock. `SimulationFacade.Step` is `internal` so the UI cannot bypass the accumulator.
 * **PL:** Fizyka działa w stałych krokach czasu (akumulator z limitem kroków na klatkę), dzięki czemu lagi i zmiany prędkości symulacji nie psują obliczeń i testy są powtarzalne.
 
-### D2. Time Scale and SI Units
-* **Decision:** Use SI units exclusively across the domain model: simulation time in seconds (`s`), power in megawatts (`MW`, distinguishing thermal `MWt` and electrical `MWe`), temperature in degrees Celsius (`°C`), length in meters (`m`), mass in kilograms (`kg`), and energy in megajoules (`MJ`). Every physical field and property carries a unit suffix (for example `CoreTemperatureC`, `ThermalPowerMw`, `ThicknessMeters`, `MassKg`, `WaterReserveKg`, `WindSpeedMs`, `HalfLifeSeconds`). The default clock scale is `GameSecondsPerRealSecond = 60` (1 real minute at `1x` equals 1 simulation hour), configurable in JSON. All contract deadlines are stored in simulation seconds (`deadlineSeconds`).
-* **In plain words:** The whole codebase shares one measurement system and one agreed clock speed. Everyone immediately knows whether a number means meters, kilograms, seconds, or megawatts.
+### D2. Time Scale and Coherent SI-Based Units
+* **Decision:** Use coherent SI-based units (°C and MW accepted) across the domain model: simulation time in seconds (`s`), power in megawatts (`MW`, distinguishing thermal `MWt` and electrical `MWe`), temperature in degrees Celsius (`°C`), length in meters (`m`), mass in kilograms (`kg`), and energy in megajoules (`MJ`). Every physical field and property carries a unit suffix (for example `CoreTemperatureC`, `ThermalPowerMw`, `ThicknessMeters`, `MassKg`, `WaterReserveKg`, `WindSpeedMs`, `HalfLifeSeconds`). `GameSecondsPerRealSecond` is a JSON parameter enabling modes (default `60`, tutorial e.g. `120`). Balance guideline: pipeline freezing time in `physics.json` is on the order of 30–60 simulation minutes so that `1x` leaves the player several seconds of real time to react. All contract deadlines are stored in simulation seconds (`deadlineSeconds`).
+* **In plain words:** The whole codebase shares one coherent measurement system and one configurable clock speed. Everyone immediately knows whether a number means meters, kilograms, seconds, °C, or megawatts.
 * **Why:** Xenon poisoning unfolds over hours while pipe freezing can happen in minutes; without a shared time scale and consistent units, gameplay parameters cannot be balanced reliably.
-* **Consequence for code:** Legacy step-based deadlines, kilometers, liters, knots, and megawatt-hours in the domain layer are converted to SI suffixes (`deadlineSeconds`, `requiredDistanceMeters`, `waterReserveKg`, `windSpeedMs`, `requiredEnergyMj`).
-* **PL:** W całej symulacji używamy jednostek SI z przyrostkiem w nazwie pola oraz jednej skali czasu (domyślnie 1 minuta realna = 1 godzina gry), co ułatwia balans fizyki i eliminuje pomyłki jednostek.
+* **Consequence for code:** Legacy step-based deadlines, kilometers, liters, knots, and megawatt-hours in the domain layer are converted to coherent SI-based suffixes (`deadlineSeconds`, `requiredDistanceMeters`, `waterReserveKg`, `windSpeedMs`, `requiredEnergyMj`).
+* **PL:** W całej symulacji używamy spójnych jednostek opartych na SI (°C i MW akceptowane) z przyrostkiem w nazwie pola oraz jednej konfigurowalnej skali czasu (domyślnie `GameSecondsPerRealSecond = 60`, np. `120` w samouczku), co ułatwia balans fizyki i eliminuje pomyłki jednostek.
 
 ### D3. Injected Random Source
-* **Decision:** Introduce `IRandomSource` with `double NextDouble();` and a concrete implementation `SeededRandomSource(int seed)`, injected through constructors. `BorealIceworks.Core` never calls `new Random()` or `Random.Shared`. Randomness for radar measurement noise, emergency generation, and weather variation flows exclusively through this interface.
-* **In plain words:** All "luck" in the simulation comes from a single object initialized with a known starting seed. Given the same seed, the exact same sequence of random events happens again.
+* **Decision:** Introduce `IRandomSource` with `double NextDouble();` and a concrete implementation `SeededRandomSource(int seed)` (plus overload `SeededRandomSource(int seed, long drawCount)` and `DrawCount : long` for save/load position restoration), injected through constructors. `BorealIceworks.Core` never calls `new Random()` or `Random.Shared`. Randomness for radar measurement noise, emergency generation, and weather variation flows exclusively through this interface.
+* **In plain words:** All "luck" in the simulation comes from a single object initialized with a known starting seed. Given the same seed (and draw position after loading a save), the exact same sequence of random events happens again.
 * **Why:** Makes unit tests deterministic and repeatable, enables save/load to preserve future outcomes, and makes voyage replays possible.
-* **Consequence for code:** `RadarFogOfWarProxy`, emergency event generation, and `WeatherState` accept `IRandomSource` in their constructors.
-* **PL:** Cała losowość trafia przez wstrzykiwany interfejs `IRandomSource` z ziarnem (seedem), dzięki czemu testy są powtarzalne i zapis gry odtwarza tę samą przyszłość.
+* **Consequence for code:** `RadarFogOfWarProxy`, emergency event generation, and `WeatherState` accept `IRandomSource` in their constructors. Per D16, `RadarFogOfWarProxy` samples noise once at scan/exploration and caches it so getters and UI rendering never advance the random stream.
+* **PL:** Cała losowość trafia przez wstrzykiwany interfejs `IRandomSource` z ziarnem i licznikiem losowań (`DrawCount`), dzięki czemu testy są powtarzalne, a zapis/odczyt gry odtwarza tę samą przyszłość.
 
 ### D4. Single Domain Event Log
-* **Decision:** Introduce `ISimulationEventLog` with `Record(SimulationEvent e)` and `IReadOnlyList<SimulationEvent> Events`. `SimulationEvent` is an immutable record containing `(SimTimeSeconds, Category, Severity, Message)`. The **Observer** pattern remains in place: both `AlarmSystem` and `BlackBoxLogger` implement `ISensorObserver` and write threshold events to `ISimulationEventLog`. `CommandQueue`, emergency events, accumulator overflow warnings, and reactor state transitions also record entries in this same log.
-* **In plain words:** Everything important gets written into one shared notebook with an exact timestamp. The alarm panel, the final debrief report, and the safety score all read from that single notebook.
-* **Why:** Eliminates duplicate, drifting event histories and establishes a single source of truth for the alarm HUD, the Black Box report, and the `A`–`F` safety rating.
+* **Decision:** Introduce `ISimulationEventLog` with `Record(SimulationEvent e)` and `IReadOnlyList<SimulationEvent> Events`. `SimulationEvent` is an immutable record containing `(SimTimeSeconds, Category, Severity, Message)` where `Category` and `Severity` are enums: `EventCategory { Alarm, Command, Emergency, StateChange, Navigation, System }` and `EventSeverity { Info, Warning, Critical }`. The **Observer** pattern remains in place: both `AlarmSystem` and `BlackBoxLogger` implement `ISensorObserver` and write edge-triggered threshold events to `ISimulationEventLog` (recording when a threshold is entered and when it clears, not every step). The accumulator-overflow warning is recorded once per overflow episode, not once per frame. `CommandQueue`, emergency events, and reactor state transitions also record entries in this same log.
+* **In plain words:** Everything important gets written into one shared notebook with an exact timestamp and clear category/severity labels. Alarms log when trouble starts and when it clears instead of spamming every tick.
+* **Why:** Eliminates duplicate, drifting event histories, prevents log flooding during sustained alarms or lag spikes, and establishes a single source of truth for the alarm HUD, the Black Box report, and the `A`–`F` safety rating.
 * **Consequence for code:** The voyage safety rating (`A`–`F`) is computed directly from `ISimulationEventLog` rather than from separate ad-hoc counters.
-* **PL:** Jeden wspólny dziennik zdarzeń (`ISimulationEventLog`) ze znacznikami czasu stanowi jedyne źródło prawdy dla alarmów, raportu "Czarnej Skrzynki" i oceny bezpieczeństwa A–F.
+* **PL:** Jeden wspólny dziennik zdarzeń (`ISimulationEventLog`) z enumami kategorii i wagi stanowi jedyne źródło prawdy; alarmy i przepełnienia akumulatora logują się tylko przy zmianie stanu (na zboczu), a nie co klatkę.
 
-### D5. Command Lifecycle (Pause-Friendly Undo)
-* **Decision:** While paused (planning mode), operator commands are appended to a pending list inside `CommandQueue` and are **not** executed yet. On resume or when clicking **Commit Action**, pending commands execute in FIFO order and each is stamped with the current simulation time (`simTimeSeconds`). `Undo` operates exclusively on pending commands (`UndoLastPending()`). When the simulation is running, commands execute immediately and are logged without `Undo`. `CommandQueue` exposes `Enqueue(cmd)`, `CommitPending(simTimeSeconds)`, and `UndoLastPending()`, stores `pendingCommands : List<IControlCommand>` and `executedHistory : List<CommandLogEntry>`, and exposes both as `IReadOnlyList<T>`.
-* **In plain words:** While the simulation is paused, you are planning and can still take back your last planned change. Once you resume or commit, actions take effect for real and cannot be undone.
-* **Why:** Matches the intended "Undo before committing" workflow and avoids the complex, error-prone problem of reversing physics that has already executed.
-* **Consequence for code:** `Undo()` on individual `IControlCommand` objects only needs to revert an unapplied/queued value (or discard a pending adjustment), keeping command implementations small and easy to test.
-* **PL:** W pauzie polecenia trafiają na listę oczekujących i można je cofać; po wznowieniu lub zatwierdzeniu wykonują się natychmiast ze znacznikiem czasu i trafiają do nieodwracalnej historii.
+### D5. Command Lifecycle Without Undo-on-Execute (Real-Time Model)
+* **Decision:** `IControlCommand` exposes only `Execute()` and `GetDescription()`; already-executed physics cannot be undone. `CommandQueue` contract: `Enqueue(cmd)` (adds to pending), `UndoLastPending()` (removes last pending, only while paused/planning), `CommitPending()` (moves pending to the committed buffer), `DrainCommitted() : IReadOnlyList<IControlCommand>` (returns and clears the buffer), and `GetPendingCommands() : IReadOnlyList<IControlCommand>`. Command history lives exclusively in `ISimulationEventLog` (category `EventCategory.Command`). Paused = planning: new commands go to pending and nothing executes. Running: `SimulationFacade.QueueCommand` calls `Enqueue` + `CommitPending` immediately. Commit/Resume moves all pending to committed. Commands are executed only in `Step` stage 1, stamped with that step's simulation time, and logged to `ISimulationEventLog`. UI sliders create ONE command on mouse release (no command per frame) and display planned values while planning via `SimulationFacade.GetPlannedValues()`.
+* **In plain words:** You plan in pause (and can drop the last plan), commit, and the ship carries out everything at the next tick. Undo of already executed physics does not exist.
+* **Why:** Keeps the real-time simulation honest, removes fragile reverse-physics state from commands, and keeps a single command history inside `ISimulationEventLog`.
+* **Consequence for code:** Concrete command classes (`AdjustControlRodsCommand`, `SetPumpFlowCommand`, `ToggleAntiFreezeHeaterCommand`, `SetTargetSpeedCommand`, `TriggerSonarScanCommand`) store only target parameters and execute only during `Step` stage 1.
+* **PL:** W pauzie planujesz polecenia (można cofnąć ostatnie z listy oczekujących), a po zatwierdzeniu lub w trybie bieżącym statek wykonuje je w etapie 1 kroku `Step` i zapisuje w `ISimulationEventLog` — bez cofania wykonanej fizyki.
 
-### D6. Fixed Simulation Step Order and Deferred State Change
-* **Decision:** Simulation advances through `Step(fixedDtSeconds)` in a strict, fixed 10-stage sequence:
-  1. Apply committed operator commands.
-  2. `IShipController` decides actions (AI, when enabled in Phase 2).
-  3. Reactor physics update via the active `IReactorState` (after applying any `pendingState`).
-  4. Primary/secondary coolant loops and steam generator heat transfer.
-  5. Turbine, condenser, and generator produce electrical power (`MWe`).
-  6. `ShipPowerGrid` allocates electrical power via the **Composite** hierarchy.
-  7. Ship movement, ice resistance, and hull wear calculation.
-  8. Sensors measure physical values and notify `ISensorObserver` subscribers.
-  9. Any reactor state transition requested by observers or `ControlRoom` is queued as `pendingState` and applied at the **start** of the next step (before stage 3).
-  10. Economy, contract progress, voyage outcome evaluation, and immutable `ShipTelemetryDto` snapshot generation.
-* **In plain words:** Every simulation slice executes the exact same checklist in the exact same order. Switching the reactor mode never happens halfway through calculating physics for that slice.
-* **Why:** Prevents mid-step state switches from accidentally skipping or double-counting physics within a single tick.
-* **Consequence for code:** Calling `Reactor.SetState(newState)` from observers or `ControlRoom` stores `pendingState` only; `Reactor.ApplyPendingState()` swaps `currentState` at the start of the next step and records the transition in `ISimulationEventLog`.
-* **PL:** Każdy krok symulacji ma stałą kolejność 10 etapów, a zmiana stanu reaktora żądana przez alarmy lub sterownię następuje dopiero na początku kolejnego kroku, aby uniknąć podwójnego lub pominiętego przeliczenia fizyki.
+### D6. Fixed Simulation Step Order (Stages 0–7) and Deferred State Change
+* **Decision:** Simulation advances through `Step(fixedDtSeconds)` in a strict, fixed 8-stage sequence (stages 0–7):
+  0. `Reactor.ApplyPendingState()` (deferred state change from the previous step; runs BEFORE any command so SCRAM interlocks apply to commands in the same step).
+  1. `IShipController.DecideActions(...)` supplies commands (`ManualPlayerController` returns `CommandQueue.DrainCommitted()`); they are executed, stamped, and logged to `ISimulationEventLog`.
+  2. Emergencies: roll new events (via `IRandomSource`), `Tick(fixedDtSeconds)` active ones, and resolve via `RepairTeam`.
+  3. `ReactorPlant.Step(fixedDtSeconds)`: reactor physics via `IReactorState`, primary/secondary loops, steam generator, turbine/condenser/generator.
+  4. `ShipPowerGrid` allocation via **Composite** (executed inside `ReactorPlant`).
+  5. Navigation and hull wear (uses the `RealIceSector`, see D16).
+  6. Sensors measure and notify `ISensorObserver` subscribers; any requested reactor state transition is stored as `pendingState` only.
+  7. Economy, contract progress, `VoyageOutcome` evaluation (via `VoyageOutcomeEvaluator`), and immutable `ShipTelemetryDto` snapshot generation.
+* **In plain words:** Every simulation slice executes the exact same 8-step checklist in the exact same order. Pending state changes apply at the very start so interlocks immediately protect the reactor against commands in the same tick.
+* **Why:** Prevents mid-step state switches from skipping or double-counting physics and ensures SCRAM interlocks cannot be bypassed by a queued command.
+* **Consequence for code:** Calling `Reactor.SetState(newState)` from observers or `ControlRoom` stores `pendingState` only; `Reactor.ApplyPendingState()` swaps `currentState` at stage 0 of the next step and records the transition in `ISimulationEventLog`.
+* **PL:** Każdy krok symulacji ma stałą kolejność 8 etapów (0–7): najpierw `ApplyPendingState`, potem komendy, awarie, `ReactorPlant`, sieć mocy, nawigacja na prawdziwym sektorze, sensory i na końcu ocena wyniku rejsu.
 
 ### D7. JSON Configuration and Save Versioning
-* **Decision:** Physical constants and gameplay balance numbers live in `data/physics.json` (alongside `data/contracts.json`, `data/factions.json`, and `data/sectors.json`). On startup, JSON files are deserialized into immutable configuration records and injected into `BorealIceworks.Core`. `savegame.json` contains a top-level integer field `schemaVersion` (starting at `1`). Loading an unknown or unsupported `schemaVersion` returns a clear validation error instead of crashing.
-* **In plain words:** Tuning numbers are stored in plain text files so they can be tweaked without recompiling the code. Save files also stamp their format version so outdated files fail politely instead of crashing the app.
+* **Decision:** Physical constants and gameplay balance numbers live in `data/physics.json` (alongside `data/contracts.json`, `data/factions.json`, and `data/sectors.json`). On startup, JSON files are deserialized into immutable configuration records and injected into `BorealIceworks.Core`. `savegame.json` contains a top-level integer field `schemaVersion` (starting at `1`), plus `seed`, `drawCount`, `accumulatorSeconds`, simulation time, `pendingState` name, committed-command buffer, and pending commands (D16). Loading an unknown or unsupported `schemaVersion` returns a clear validation error instead of crashing.
+* **In plain words:** Tuning numbers are stored in plain text files so they can be tweaked without recompiling the code. Save files also stamp their format version and full RNG/command state so outdated files fail politely instead of crashing.
 * **Why:** Eliminates magic numbers in C# classes, makes live parameter tweaking easy to demonstrate during review, and keeps persistence maintainable as fields evolve.
 * **Consequence for code:** `PhysicsConstants` in C# holds defaults and fallbacks only; core subsystems accept injected configuration records rather than hardcoding magic literals.
-* **PL:** Stałe fizyczne i dane świata siedzą w plikach JSON (`data/physics.json` itd.), a zapis `savegame.json` ma pole `schemaVersion`, co usuwa magiczne liczby z kodu i chroni przed awarią przy starych zapisach.
+* **PL:** Stałe fizyczne i dane świata siedzą w plikach JSON (`data/physics.json` itd.), a zapis `savegame.json` ma pole `schemaVersion` oraz pełny stan RNG i kolejek komend.
 
 ### D8. Explicit Voyage End Conditions
 * **Decision:** Define `VoyageOutcome { InProgress, Completed, FailedMeltdown, FailedHullLost, FailedDeadline }`:
-  * `FailedMeltdown`: core temperature stays above the critical threshold for `N` consecutive simulation seconds (both threshold and `N` live in `data/physics.json`).
-  * `FailedHullLost`: hull integrity reaches `0`.
-  * `FailedDeadline`: elapsed simulation time exceeds the contract's `deadlineSeconds`.
-  * `Completed`: active contract objective is satisfied before any failure condition triggers.
-  `SimulationFacade` evaluates and exposes `VoyageOutcome` to drive `SummaryScreen` and fulfill the expected-results requirement in the course form.
-* **In plain words:** The rules for winning or losing a voyage are spelled out explicitly in one place. Everyone knows the exact moment a run ends and why it ended.
+  * `FailedMeltdown`: core temperature stays above the critical threshold for `N` consecutive simulation seconds (both threshold and `N` live in `data/physics.json`). The consecutive-seconds counter lives in `VoyageOutcomeEvaluator` (called from stage 7), not in the facade.
+  * `FailedHullLost`: hull integrity ratio reaches `0`.
+  * `FailedDeadline`: `Contract.IsFailed(progress)` returns `true` (mapped by the facade to `FailedDeadline`).
+  * `Completed`: active contract objective (`Contract.IsCompleted(progress)`) is satisfied before any failure condition triggers.
+  `SimulationFacade` exposes `VoyageOutcome` to drive `SummaryScreen`.
+* **In plain words:** The rules for winning or losing a voyage are spelled out explicitly in one dedicated evaluator. Everyone knows the exact moment a run ends and why it ended.
 * **Why:** Without explicit end states, there is no complete game loop and no deterministic trigger for the post-voyage Black Box debrief.
-* **Consequence for code:** Stage 10 of `Step(fixedDtSeconds)` evaluates end conditions and freezes physics updates once `VoyageOutcome` leaves `InProgress`.
-* **PL:** Wynik rejsu (`VoyageOutcome`) jednoznacznie określa sukces i trzy warunki porażki (stopienie rdzenia, utrata kadłuba, przekroczenie czasu kontraktu) i zasila ekran podsumowania.
+* **Consequence for code:** Stage 7 of `Step(fixedDtSeconds)` calls `VoyageOutcomeEvaluator` and freezes physics updates once `VoyageOutcome` leaves `InProgress`.
+* **PL:** Wynik rejsu (`VoyageOutcome`) jednoznacznie określa sukces i trzy warunki porażki (stopienie rdzenia, utrata kadłuba, przekroczenie czasu kontraktu) obliczane w `VoyageOutcomeEvaluator` w etapie 7.
 
-### D9. Composite Pattern Added (9 Patterns Total)
+### D9. Composite Pattern Added (9 Patterns Total) and Leaf-Level Shedding
 * **Decision:** Formally include the **Composite** pattern in the ship electrical grid, bringing the total pattern count to **9**:
   * Component interface: `IPowerConsumer` with `double GetRequiredPowerMw();`, `double AllocatePowerMw(double availableMw);`, and `int Priority { get; }`.
-  * Leaf consumers: `PropulsionMotor`, `AntiFreezeHeater` (in addition to its existing pipeline-warming relation), and `RadarSystem`.
+  * Leaf consumers: `PropulsionMotor`, `AntiFreezeHeater` (in addition to its existing pipeline-warming relation, with warming effectiveness proportional to `allocatedPowerMw / requiredPowerMw`), and `RadarSystem`.
   * Composite: `PowerSubsystemGroup`, holding private `List<IPowerConsumer>` exposed as `IReadOnlyList<IPowerConsumer>`, plus `Add`/`Remove` helpers.
-  * Load shedding: when total demand exceeds available electrical `MWe`, `ShipPowerGrid` sheds load starting from the lowest `Priority` consumer upwards.
-* **In plain words:** One single machine and a whole group of machines follow the exact same interface when asking for electricity. When power runs short, the grid cuts less important systems first.
-* **Why:** Electrical trade-offs (heaters vs. propulsion vs. radar/sonar) form the central operational tension of the game, and Composite keeps power-distribution logic clean and extensible.
+  * Shedding rule: `ShipPowerGrid` flattens the tree to leaf consumers and sheds from the lowest **leaf** `Priority` upwards. A `PowerSubsystemGroup` only sums demand and provides structure; its own `Priority` is not used for shedding. `AllocatePower(availableMw)` is the single input (no redundant `totalAvailableMw` field).
+* **In plain words:** Single machines and groups share the same interface when reporting demand. When electricity runs short, the grid looks inside the groups and cuts the least important individual devices first.
+* **Why:** Electrical trade-offs (heaters vs. propulsion vs. radar/sonar) form the central operational tension of the game, and leaf-level shedding guarantees predictable priority behavior.
 * **Consequence for code:** Documented in `docs/uml/05_power_grid_composite.puml`, `README.md`, `docs/game_design_document.md`, and `docs/tech_architecture_plan.md`.
-* **PL:** Wzorzec Kompozyt (`IPowerConsumer` / `PowerSubsystemGroup`) pozwala jednolicie rozdzielać moc między pojedyncze urządzenia i grupy odbiorników, zrzucając najmniej priorytetowe obciążenia przy niedoborze prądu (łącznie 9 wzorców).
+* **PL:** Wzorzec Kompozyt (`IPowerConsumer` / `PowerSubsystemGroup`) grupuje odbiorniki, ale przy niedoborze mocy `ShipPowerGrid` spłaszcza drzewo do liści i zrzuca obciążenia od najniższego priorytetu liścia (łącznie 9 wzorców).
 
 ### D10. Declared Primary Pattern and Polymorphic Interfaces
 * **Decision:** The primary design pattern presented for Stage 2/3 evaluation is **State (`IReactorState`)**. The three declared polymorphic interfaces for the course form are:
   * **`IReactorState`:** Concrete states (`ColdShutdownState`, `NormalOperationState`, `OverheatingAlertState`, `FrozenLoopState`, `ScramEmergencyState`) differ in their thermal physics equations and which operator controls are locked out (for example blocking secondary steam flow when frozen or blocking control-rod withdrawal during emergency shutdown).
-  * **`IIceSectorData`:** `RealIceSector` returns exact measured ice thickness with zero error, whereas `RadarFogOfWarProxy` adds seeded radar uncertainty margins and conceals true terrain fidelity until scanned or explored.
-  * **`IShipController`:** `ManualPlayerController` forwards committed player commands, whereas AI strategies (`CautiousAICaptainStrategy`, `AggressiveAICaptainStrategy`, Phase 2) generate automated commands prioritizing either thermal safety margins or maximum transit speed.
+  * **`IIceSectorData`:** `RealIceSector` returns exact measured ice thickness with zero error, whereas `RadarFogOfWarProxy` returns cached radar uncertainty margins sampled once at scan/exploration and conceals true terrain behind `UnknownIceTerrain` until explored.
+  * **`IShipController`:** `ManualPlayerController` forwards committed player commands from `CommandQueue.DrainCommitted()` (no internal queue), whereas AI strategies (`CautiousAICaptainStrategy`, `AggressiveAICaptainStrategy`, Phase 2) generate automated commands prioritizing either thermal safety margins or maximum transit speed.
 * **In plain words:** When presenting the project for grading, we spotlight the State pattern as our main centerpiece and pick three interfaces where different classes genuinely behave differently behind the same method calls.
 * **Why:** Gives the lecturer a clear focal point matching the real architecture, while keeping additional supporting interfaces (`ICoolingSystem`, `IIceTerrain`, `IEmergencyEvent`, `IPowerConsumer`, `IHull`) intact in the domain model.
 * **Consequence for code:** These three interfaces are explicitly documented and covered with dedicated polymorphic xUnit tests.
@@ -105,20 +103,62 @@ This document records the core architectural and design decisions for **Boreal I
 
 ### D11. Mechanical Differences Between Factions
 * **Decision:** Factions differ in gameplay rules, fuel chemistry, and risk profile—not just cosmetic titles:
-  * **Oil Consortium:** `IcebreakingRouteContract`, high credit reward, tight `deadlineSeconds`, supplies `MOXFuel` (higher thermal power, greater `RadioactiveWaste` generation, faster xenon buildup).
-  * **Transport League:** `ConvoyEscortContract`, medium reward, wake-refreezing constraint (Phase 2 implementation), supplies standard `UraniumFuel`.
-  * **Polar Institute:** `StationPowerSupplyContract`, lower reward, generous `deadlineSeconds`, supplies low-enriched `UraniumFuel` with lower operational risk.
-* **In plain words:** Each faction offers a different kind of mission and a different fuel trade-off, so picking a faction actually changes how you run the ship and reactor.
+  * **Oil Consortium (MVP playable):** `IcebreakingRouteContract`, high credit reward, tight `deadlineSeconds`, supplies `MOXFuel` (higher thermal power, greater `RadioactiveWaste` generation, faster xenon buildup).
+  * **Transport League *(Phase 2)*:** `ConvoyEscortContract`, medium reward, wake-refreezing constraint, supplies standard `UraniumFuel`.
+  * **Polar Institute *(Phase 2)*:** `StationPowerSupplyContract` (ship arrives, stays N hours, returns to port), lower reward, generous `deadlineSeconds`, supplies low-enriched `UraniumFuel` with lower operational risk.
+* **In plain words:** Each faction offers a different kind of mission and a different fuel trade-off, so picking a faction actually changes how you run the ship and reactor. Only Oil Consortium is playable in Stage-3 MVP.
 * **Why:** Gives the **Abstract Factory** pattern (`IFactionMissionFactory`) a concrete mechanical purpose rather than producing identical objects with different strings.
 * **Consequence for code:** Recorded in `docs/game_design_document.md` and `docs/uml/04_world_factions_fleet.puml`, with faction balance parameters driven by `data/factions.json`.
-* **PL:** Każda frakcja różni się mechaniką kontraktu, paliwem i profilem ryzyka (np. Konsorcjum Naftowe daje paliwo MOX i ciasny termin), co nadaje realny sens Fabryce Abstrakcyjnej.
+* **PL:** Każda frakcja różni się mechaniką kontraktu, paliwem i profilem ryzyka; w MVP grywalne jest tylko Konsorcjum Naftowe (`OilConsortiumFactory`), a pozostałe są zablokowane na Fazę 2.
 
 ### D12. Stage-3 MVP Scope Freeze
-* **Decision:** Freeze the Stage-3 MVP scope to: **1 icebreaker ship, 1 nuclear reactor, manual player control, playable `IcebreakingRouteContract`, and a simplified Arctic grid map**. Defer the following features to **Phase 2** (not designed or implemented during Stage 3): AI captains, frazil ice condenser clogging, wake refreezing, port market/trading, polar overview minimap, and audio/sound effects.
+* **Decision:** Freeze the Stage-3 MVP scope to: **1 icebreaker ship, 1 nuclear reactor (`ReactorPlant`), manual player control, playable `IcebreakingRouteContract` (Oil Consortium), predefined `Route` with speed/sonar commands, MVP emergencies (`FrozenValvesEvent`, `SensorMalfunctionEvent`), pre-voyage Loadout screen, and a simplified Arctic grid map**. Defer the following features to **Phase 2**: AI captains and hiring (`HiredCaptain`/`Company.captains`), frazil ice condenser clogging, wake refreezing (`WeatherState.GetWakeRefreezeRate()`), hull icing (no model exists), waypoint drawing, `StationPowerSupplyContract`, `SecondaryLoopLeak`, port market/trading, `Fleet Archive`, polar overview minimap, and audio/sound effects.
 * **In plain words:** We keep the first finished version small enough to polish and test thoroughly for grading, and park the big extras cleanly on a Phase 2 list.
-* **Why:** Prevents scope creep before the university deadline while preserving architectural seams (`IShipController`, `IFactionMissionFactory`, `IPowerConsumer`, `WeatherState`) for later expansion.
+* **Why:** Prevents scope creep before the university deadline while preserving architectural seams (`IShipController`, `IFactionMissionFactory`, `IPowerConsumer`, `WeatherState`, `Route`) for later expansion.
 * **Consequence for code:** Stage-3 code and tests focus strictly on MVP deliverables; Phase 2 items are marked explicitly in `README.md`, `docs/game_design_document.md`, `docs/ui_design_spec.md`, and UML notes.
-* **PL:** Zakres MVP na Etap 3 zamrażamy do 1 statku, 1 reaktora, sterowania ręcznego, kontraktu przebijania szlaku i uproszczonej mapy; reszta trafia do Fazy 2.
+* **PL:** Zakres MVP na Etap 3 zamrażamy do 1 statku, 1 reaktora (`ReactorPlant`), sterowania ręcznego, kontraktu przebijania szlaku i uproszczonej mapy; pozostałe funkcje trafiają do Fazy 2.
+
+### D13. `ReactorPlant` Aggregate ("Engine Room")
+* **Decision:** Introduce `ReactorPlant` as the aggregate owning `Reactor`, `PrimaryLoop`, `SteamGenerator`, `SecondaryLoop`, `Turbine`, `Condenser`, `Generator`, `ShipPowerGrid`, `EmergencyCoolingSystem`, and `AntiFreezeHeater` (as a leaf registered in the grid tree). `ReactorPlant.Step(fixedDtSeconds)` executes D6 stages 3–4 in order. `IcebreakerShip` is composed of `ReactorPlant`, `ControlRoom`, and `NavigationState`, and holds `IHull`, `IShipController`, and `RepairTeam`s. `Reactor` is no longer a direct member of `IcebreakerShip`. `ControlRoom` has a relation to `Reactor` so it can request state changes via `SetState`, which only stores `pendingState`. Supporting records/enums added to UML: `ReactorContext` (`FixedDtSeconds`, `AmbientTemperatureC`, `HeatRemovedMw`), `VoyageProgress` (`SimTimeSeconds`, `DistanceCoveredMeters`), `PowerDistribution` (per consumer: name, required MW, allocated MW), `FactionType`, and `ModeratorType`. Every physics method either receives `fixedDtSeconds` directly or reads it from `ReactorContext`.
+* **In plain words:** The ship is the car, `ReactorPlant` is the engine; the ship does not hold every pipe directly.
+* **Why:** Reduces coupling on `IcebreakerShip`, makes the thermodynamic/power-generation pipeline explicit and testable in isolation, and aligns `ControlRoom` with deferred state transitions.
+* **Consequence for code:** `docs/uml/01_architecture_overview.puml` and `docs/uml/02_reactor_and_state.puml` model `ReactorPlant` and the supporting records/enums.
+* **PL:** `ReactorPlant` grupuje cały układ napędowo-reaktorowy (jak silnik w aucie), a `IcebreakerShip` składa się z `ReactorPlant`, `ControlRoom` i `NavigationState`.
+
+### D14. Navigation in MVP
+* **Decision:** Add `Route` (ordered `IReadOnlyList` of sector coordinates, predefined per contract) and `NavigationState` (`PositionAlongRouteMeters`, `CurrentSpeedMs`, `TargetSpeedMs`). Add commands `SetTargetSpeedCommand` and `TriggerSonarScanCommand` (replacing direct external calls to `ArcticMap.TriggerActiveSonarScan`). Stage-3 minimum: predefined route where the player controls target speed and sonar scans. Player-drawn waypoints are Phase 2 and populate the same `Route` list without redesign. `StationPowerSupplyContract` (ship arrives, stays N hours, returns to port) is Phase 2.
+* **In plain words:** In the MVP, the route is pre-plotted on the chart; you control how fast you push through the ice and when to ping the sonar. Drawing custom routes comes later without changing the data structure.
+* **Why:** Delivers a playable navigation loop in Stage 3 without getting bogged down in pathfinding UI before core reactor/ice mechanics are proven.
+* **Consequence for code:** Navigation state and speed/sonar commands are modeled in `01_architecture_overview.puml` and `03_ship_ice_emergencies.puml`.
+* **PL:** W MVP trasa (`Route`) jest z góry określona dla kontraktu, a gracz steruje prędkością docelową i skanami sonaru przez komendy; rysowanie własnych waypointów trafia do Fazy 2.
+
+### D15. Emergencies in MVP
+* **Decision:** `IEmergencyEvent` gains `Tick(fixedDtSeconds: double) : void` and `IsResolved : bool` so ongoing effects can escalate over time. MVP implementations are `FrozenValvesEvent` and `SensorMalfunctionEvent`. `SecondaryLoopLeak` is deferred to Phase 2. `RepairTeam` stays in MVP to resolve active emergencies during `Step` stage 2.
+* **In plain words:** Active emergencies tick forward every step and can worsen until you assign a repair crew to fix them. Two clear emergency types ship in the MVP.
+* **Why:** Gives the crew management strip a real purpose while keeping the emergency roster manageable for Stage 3.
+* **Consequence for code:** Updated in `docs/uml/03_ship_ice_emergencies.puml` and added as a dedicated section in `docs/game_design_document.md`.
+* **PL:** Awarie (`IEmergencyEvent`) mają metodę `Tick(fixedDtSeconds)` i flagę `IsResolved`; w MVP występują `FrozenValvesEvent` i `SensorMalfunctionEvent` naprawiane przez `RepairTeam`.
+
+### D16. Fog of War Without Breaking Determinism
+* **Decision:** `RadarFogOfWarProxy` samples measurement noise ONCE (at scan or exploration) and caches it. Its getters are pure and never call `IRandomSource`, ensuring UI rendering never advances the random stream. Truth vs. view: `ArcticMap.GetSectorAt(col, row) : IIceSectorData` returns the proxy (for UI and AI). A separate internal `GetRealSectorAt(col, row) : RealIceSector` is used exclusively by `Step` stage 5 (`IcebreakerShip.StepSimulation` takes `RealIceSector`). `RadarFogOfWarProxy.GetTerrain()` returns the real terrain only after exploration; before that it returns `UnknownIceTerrain` (a null-object implementing `IIceTerrain` with conservative values). Radar precision is read per query from the ship's `IHull.GetRadarPrecision()` instead of a stale cached field.
+* **In plain words:** Reading the map never rolls dice behind your back. The ship's hull actually breaks the real ice underneath, while the radar screen only shows your cached scan estimate until you explore or ping again.
+* **Why:** Prevents UI frame rate from mutating simulation RNG state and stops physics from accidentally using noisy radar estimates as ground truth.
+* **Consequence for code:** `SeededRandomSource` exposes `DrawCount : long` and constructor `(seed, drawCount)`. `savegame.json` stores `schemaVersion`, `seed`, `drawCount`, `accumulatorSeconds`, simulation time, `pendingState` name, committed-command buffer, and pending commands.
+* **PL:** `RadarFogOfWarProxy` losuje szum tylko raz (przy skanie/eksploracji) i zwraca `UnknownIceTerrain` przed odkryciem; fizyka etapu 5 zawsze używa `RealIceSector`.
+
+### D17. Facade API, DTOs, and Hull Contracts
+* **Decision:** `SimulationFacade` public API adds: `SetPaused(bool)`, `IsPaused`, `SetSpeedMultiplier(int)`, `GetEvents() : IReadOnlyList<SimulationEvent>`, `GetSectorIntel(col, row) : SectorIntelDto`, `GetWeatherSnapshot() : WeatherDto`, `GetContractSnapshot() : ContractDto`, and `GetPlannedValues() : PlannedControlsDto`. All DTOs are immutable records. `Step` becomes `internal` so the UI cannot bypass the accumulator. `ShipTelemetryDto` covers everything the UI displays: sim time, core temperature, pressure, thermal/electrical power, turbine RPM, steam output, xenon ratio, waste amount, reactor state name, hull integrity ratio, per-consumer power allocation (`PowerDistribution`), current/target speed, position along route, remaining `deadlineSeconds`, and `VoyageOutcome`. Contract deadline is owned by `Contract.IsFailed(progress)`; the facade maps it to `FailedDeadline`. The consecutive-seconds-over-critical-temp counter lives in `VoyageOutcomeEvaluator` (stage 7). `IHull` adds `GetIntegrityRatio()` and `GetArmorRatio()` (0..1); `HullDecorator` base members become `virtual` and delegate to `wrappedHull` (not `{abstract}`); `IcebreakerShip.UpgradeHull` takes `Func<IHull, HullDecorator>` instead of a prebuilt decorator. Normalized ranges `0..1` apply to `wear`, `integrity`, `precision`, and `thermalInsulation`; `radarPrecision` is expressed in meters (1-sigma).
+* **In plain words:** The UI talks to one clean, complete facade and only receives read-only snapshots. Hull upgrades wrap cleanly like nested Russian dolls without boilerplate overrides.
+* **Why:** Eliminates missing telemetry fields, protects the fixed-timestep accumulator from direct `Step` calls, and keeps `VoyageOutcome` logic out of the facade.
+* **Consequence for code:** Reflected in `docs/uml/01_architecture_overview.puml`, `docs/uml/03_ship_ice_emergencies.puml`, `README.md`, and `docs/tech_architecture_plan.md`.
+* **PL:** `SimulationFacade` udostępnia kompletny zestaw metod i niemutowalnych DTO (`Step` jest `internal`), `VoyageOutcomeEvaluator` pilnuje warunku stopienia rdzenia, a `HullDecorator` deleguje metody bazowe przez `virtual`.
+
+### D18. Pre-Voyage Loadout Screen (MVP)
+* **Decision:** `PortScreen` is replaced in MVP by a simple pre-voyage Loadout screen: pick faction/contract (only `OilConsortiumFactory` is playable; others are shown as locked / Phase 2) and hull upgrades (`HullDecorator`). No market and no hiring. `Fleet Archive` and `HiredCaptain`/`Company.captains` are Phase 2.
+* **In plain words:** Before departing, you simply pick your available contract and bolt on hull upgrades—no full port economy or crew market in the MVP.
+* **Why:** Matches the Stage-3 MVP freeze (D12) while keeping the upgrade loop playable from launch.
+* **Consequence for code:** Updated in `docs/ui_design_spec.md`, `README.md`, and `docs/uml/04_world_factions_fleet.puml`.
+* **PL:** Zamiast pełnego ekranu portu w MVP jest prosty ekran wyposażenia (`Loadout`): wybór kontraktu (grywalne Konsorcjum Naftowe) i ulepszeń kadłuba (`Decorator`), bez rynku i rekrutacji.
 
 ---
 
@@ -129,13 +169,16 @@ All legacy names discovered during documentation audit are mapped to their canon
 | Legacy Name / Concept | Unified Canonical Name | Reason / Reference |
 | :--- | :--- | :--- |
 | `IcebreakerInc` | `BorealIceworks` | Final project and repository branding |
-| `Turn`-based / `ExecuteTurn()` | Real-time fixed-step `Update(realDeltaSeconds)` / `Step(fixedDtSeconds)` | D1, D6 |
+| `Turn`-based / `ExecuteTurn()` | Real-time fixed-step `Update(realDeltaSeconds)` / internal `Step(fixedDtSeconds)` | D1, D6, D17 |
 | `deadlineTurns` | `deadlineSeconds` | D2 (SI seconds) |
 | `refreezeToleranceTurns` | `refreezeToleranceSeconds` | D2 (SI seconds) |
 | `DecideTurnActions(ship, sector)` | `DecideActions(ship, sector, simTimeSeconds)` | D2, D6, UML alignment |
-| `TurnCommandQueue` / `EnqueueAndExecute` | `CommandQueue` / `Enqueue(cmd)`, `CommitPending(simTimeSeconds)`, `UndoLastPending()` | D5 |
-| `TelemetryDto` | `ShipTelemetryDto` (immutable record) | Unification across facade and UI |
-| `GetSensorAccuracy` | `GetRadarPrecision` | Matches `IHull` and `RadarFogOfWarProxy` |
+| `TurnCommandQueue` / `EnqueueAndExecute` | `CommandQueue` / `Enqueue(cmd)`, `CommitPending()`, `UndoLastPending()`, `DrainCommitted()` | D5 |
+| `TelemetryDto` | `ShipTelemetryDto` (immutable record) | D17 |
+| `GetSensorAccuracy` | `GetRadarPrecision` | Matches `IHull` and `RadarFogOfWarProxy` (meters, 1-sigma) |
+| `GetIceBreakingPower` | `GetIceBreakingPowerMw` | D2 (MW suffix) |
+| `*Level` / `*Insertion` | `*Ratio` | Normalized 0..1 naming |
+| `dailySalary` | `salaryCreditsPerSecond` | D2 (SI seconds) |
 | `Update(deltaTime)` | `Update(realDeltaSeconds)` | Clarifies real frame time vs. fixed sim step (D1) |
 | `waterReserveLiters` | `waterReserveKg` | D2 (SI mass in kg) |
 | `windSpeedKnots` | `windSpeedMs` | D2 (SI speed in m/s) |

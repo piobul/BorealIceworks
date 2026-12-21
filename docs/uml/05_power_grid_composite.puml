@@ -13,6 +13,10 @@ package "Power Grid (Composite Pattern)" #FEF9E7 {
     + Priority : int
   }
 
+  class PowerDistribution <<record>> {
+    + Entries : IReadOnlyList<(string Name, double RequiredMw, double AllocatedMw)>
+  }
+
   class PropulsionMotor <<Leaf>> {
     - requiredPowerMw : double
     - allocatedPowerMw : double
@@ -57,7 +61,6 @@ package "Power Grid (Composite Pattern)" #FEF9E7 {
 
   class ShipPowerGrid <<Client>> {
     - generator : Generator
-    - totalAvailableMw : double
     - rootConsumer : IPowerConsumer
     + GetConsumers() : IReadOnlyList<IPowerConsumer>
     + AllocatePower(availableMw: double) : PowerDistribution
@@ -83,14 +86,16 @@ PowerSubsystemGroup o-- "0..*" IPowerConsumer : children
 
 ShipPowerGrid *-- "1" IPowerConsumer : root
 ShipPowerGrid --> "1" Generator
+ShipPowerGrid ..> PowerDistribution : returns
 AntiFreezeHeater ..> SecondaryLoop : warms pipelines
 
 note bottom of ShipPowerGrid
-  Load shedding (D9):
-  Both single devices and nested PowerSubsystemGroup nodes
-  implement IPowerConsumer. When demand exceeds available MWe,
-  ShipPowerGrid sheds load starting from the lowest Priority
-  consumer upwards. AntiFreezeHeater keeps its SecondaryLoop
-  relation from 02_reactor_and_state.puml.
+  Leaf-level load shedding (D9):
+  ShipPowerGrid flattens the tree to leaf consumers and sheds
+  from the lowest leaf Priority upwards. PowerSubsystemGroup
+  only sums demand and provides structure; its own Priority
+  is not used for shedding. AllocatePower(availableMw) is the
+  single input. AntiFreezeHeater warming effectiveness is
+  proportional to allocatedPowerMw / requiredPowerMw.
 end note
 @enduml

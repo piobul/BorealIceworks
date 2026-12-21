@@ -22,6 +22,32 @@ package "core & State Pattern" {
     ScramEmergencyState blocks control-rod withdrawal).
   end note
 
+  class ReactorContext <<record>> {
+    + FixedDtSeconds : double
+    + AmbientTemperatureC : double
+    + HeatRemovedMw : double
+  }
+
+  enum ModeratorType {
+    LightWater
+    HeavyWater
+    Graphite
+  }
+
+  class ReactorPlant <<Aggregate>> {
+    - reactor : Reactor
+    - primaryLoop : PrimaryLoop
+    - steamGenerator : SteamGenerator
+    - secondaryLoop : SecondaryLoop
+    - turbine : Turbine
+    - condenser : Condenser
+    - generator : Generator
+    - powerGrid : ShipPowerGrid
+    - emergencyCooling : EmergencyCoolingSystem
+    - antiFreezeHeater : AntiFreezeHeater
+    + Step(fixedDtSeconds: double) : void
+  }
+
   class ColdShutdownState #D5F5E3 {
     + UpdatePhysics(reactor: Reactor, context: ReactorContext) : void
     + CanAdjustControlRods() : bool
@@ -130,7 +156,9 @@ package "core & State Pattern" {
   FrozenLoopState .up.|> IReactorState
   ScramEmergencyState .up.|> IReactorState
 
+  ReactorPlant *-- "1" Reactor
   Reactor *-left- "1" Moderator
+  Moderator --> ModeratorType
   Reactor *-down- "1" IReactorState
   Reactor *-down- "1" ReactorCore
   ReactorCore *-down- "1..*" ControlRod
@@ -147,7 +175,6 @@ package "power (Ship Grid)" {
 
   class ShipPowerGrid {
     - generator : Generator
-    - totalAvailableMw : double
     - rootConsumer : IPowerConsumer
     + GetConsumers() : IReadOnlyList<IPowerConsumer>
     + AllocatePower(availableMw: double) : PowerDistribution
@@ -160,14 +187,18 @@ package "power (Ship Grid)" {
 
   class Turbine {
     - condenser : Condenser
-    + Spin(secondaryLoop: SecondaryLoop) : double
+    + Spin(secondaryLoop: SecondaryLoop, fixedDtSeconds: double) : double
   }
 
   class Condenser {
     - coolingWaterTemperatureC : double
-    + Condense(steamMassKg: double) : double
+    + Condense(steamMassKg: double, fixedDtSeconds: double) : double
   }
 
+  ReactorPlant *-- "1" ShipPowerGrid
+  ReactorPlant *-- "1" Generator
+  ReactorPlant *-- "1" Turbine
+  ReactorPlant *-- "1" Condenser
   ShipPowerGrid -down-> "1" Generator
   ShipPowerGrid *-- "1" IPowerConsumer
   Generator -down-> "1" Turbine
@@ -200,14 +231,14 @@ package "cooling & safety" {
   class PrimaryLoop {
     - pumps : List<Pump>
     - coolantTemperatureC : double
-    + RemoveHeat(core: ReactorCore, amountMw: double) : double
+    + RemoveHeat(core: ReactorCore, amountMw: double, fixedDtSeconds: double) : double
   }
 
   class EmergencyCoolingSystem {
     - waterReserveKg : double
     - pumps : List<Pump>
     + Activate(core: ReactorCore) : bool
-    + RemoveHeat(core: ReactorCore, amountMw: double) : double
+    + RemoveHeat(core: ReactorCore, amountMw: double, fixedDtSeconds: double) : double
   }
 
   class Pump {
@@ -217,12 +248,18 @@ package "cooling & safety" {
   }
 
   interface ICoolingSystem {
-    + RemoveHeat(core: ReactorCore, amountMw: double) : double
+    + RemoveHeat(core: ReactorCore, amountMw: double, fixedDtSeconds: double) : double
   }
 
   interface ISafetySystem {
     + Activate(core: ReactorCore) : bool
   }
+
+  ReactorPlant *-- "1" PrimaryLoop
+  ReactorPlant *-- "1" SteamGenerator
+  ReactorPlant *-- "1" SecondaryLoop
+  ReactorPlant *-- "1" EmergencyCoolingSystem
+  ReactorPlant *-- "1" AntiFreezeHeater
 
   AntiFreezeHeater ..|> IPowerConsumer
   AntiFreezeHeater .right.> SecondaryLoop
@@ -246,6 +283,7 @@ package "control (Observer Pattern)" {
   }
 
   class ControlRoom {
+    - reactor : Reactor
     - sensors : List<Sensor>
     - coolingSystems : List<ICoolingSystem>
     - safetySystems : List<ISafetySystem>
@@ -290,6 +328,7 @@ package "control (Observer Pattern)" {
     + Measure() : double
   }
 
+  ControlRoom --> "1" Reactor : requests SetState (pendingState)
   ControlRoom *-down- "1" AlarmSystem
   ControlRoom o-right- "1..*" Sensor
   AlarmSystem .right.|> ISensorObserver
@@ -316,7 +355,16 @@ ScramEmergencyState -[hidden]down- Sensor
 note bottom of Reactor
   Deferred state switch (D6):
   SetState() stores pendingState only.
-  ApplyPendingState() executes at the start
-  of the next fixed simulation step.
+  ApplyPendingState() executes at stage 0
+  of the next fixed simulation step (before commands).
+  Every physics method receives fixedDtSeconds
+  directly or reads it from ReactorContext (D13).
+end note
+
+note bottom of AlarmSystem
+  Edge-triggered alarms (D4):
+  AlarmSystem and BlackBoxLogger record
+  when a threshold is entered and cleared,
+  not every step.
 end note
 @enduml

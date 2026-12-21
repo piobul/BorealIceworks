@@ -34,6 +34,11 @@ package "Ice & Fog of War (Proxy Pattern)" {
     + CalculateHullWear(hullArmor: double) : double
   }
 
+  class UnknownIceTerrain <<NullObject>> {
+    + CalculateRequiredPowerMw(targetSpeedMs: double) : double
+    + CalculateHullWear(hullArmor: double) : double
+  }
+
   interface IIceSectorData <<Subject>> {
     + GetEstimatedIceThickness() : double
     + GetUncertaintyMargin() : double
@@ -53,8 +58,9 @@ package "Ice & Fog of War (Proxy Pattern)" {
   class RadarFogOfWarProxy <<Proxy>> {
     - realSector : RealIceSector
     - randomSource : IRandomSource
-    - radarPrecision : double
+    - cachedNoiseMeters : double
     - isPreviouslyExplored : bool
+    + Scan(hull: IHull) : void
     + GetEstimatedIceThickness() : double
     + GetUncertaintyMargin() : double
     + GetTerrain() : IIceTerrain
@@ -66,41 +72,43 @@ package "Ship Hull Upgrades (Decorator Pattern)" {
     + GetIceBreakingPowerMw() : double
     + GetThermalInsulation() : double
     + GetRadarPrecision() : double
+    + GetIntegrityRatio() : double
+    + GetArmorRatio() : double
     + TakeDamage(wear: double) : void
   }
 
   class StandardHull {
-    - integrity : double
+    - integrityRatio : double
+    - armorRatio : double
     + GetIceBreakingPowerMw() : double
     + GetThermalInsulation() : double
     + GetRadarPrecision() : double
+    + GetIntegrityRatio() : double
+    + GetArmorRatio() : double
     + TakeDamage(wear: double) : void
   }
 
   abstract class HullDecorator <<Decorator>> {
     # wrappedHull : IHull
     + HullDecorator(hull: IHull)
-    + {abstract} GetIceBreakingPowerMw() : double
-    + {abstract} GetThermalInsulation() : double
-    + {abstract} GetRadarPrecision() : double
-    + TakeDamage(wear: double) : void
+    + {virtual} GetIceBreakingPowerMw() : double
+    + {virtual} GetThermalInsulation() : double
+    + {virtual} GetRadarPrecision() : double
+    + {virtual} GetIntegrityRatio() : double
+    + {virtual} GetArmorRatio() : double
+    + {virtual} TakeDamage(wear: double) : void
   }
 
   class ReinforcedBowDecorator {
     + GetIceBreakingPowerMw() : double
-    + GetThermalInsulation() : double
-    + GetRadarPrecision() : double
+    + GetArmorRatio() : double
   }
 
   class ThermalInsulationDecorator {
-    + GetIceBreakingPowerMw() : double
     + GetThermalInsulation() : double
-    + GetRadarPrecision() : double
   }
 
   class SonarArrayDecorator {
-    + GetIceBreakingPowerMw() : double
-    + GetThermalInsulation() : double
     + GetRadarPrecision() : double
   }
 }
@@ -112,24 +120,32 @@ package "Emergencies & Operator Commands (Command Pattern)" {
   }
 
   interface IEmergencyEvent {
+    + IsResolved : bool
+    + Tick(fixedDtSeconds: double) : void
     + ApplyEffect(ship: IcebreakerShip) : void
     + TryResolve(team: RepairTeam) : bool
   }
 
   class SecondaryLoopLeak {
     - severity : int
+    + IsResolved : bool
+    + Tick(fixedDtSeconds: double) : void
     + ApplyEffect(ship: IcebreakerShip) : void
     + TryResolve(team: RepairTeam) : bool
   }
 
   class FrozenValvesEvent {
-    - iceBlockageLevel : double
+    - iceBlockageRatio : double
+    + IsResolved : bool
+    + Tick(fixedDtSeconds: double) : void
     + ApplyEffect(ship: IcebreakerShip) : void
     + TryResolve(team: RepairTeam) : bool
   }
 
   class SensorMalfunctionEvent {
     - targetSensorId : int
+    + IsResolved : bool
+    + Tick(fixedDtSeconds: double) : void
     + ApplyEffect(ship: IcebreakerShip) : void
     + TryResolve(team: RepairTeam) : bool
   }
@@ -142,55 +158,60 @@ package "Emergencies & Operator Commands (Command Pattern)" {
 
   interface IControlCommand <<Command>> {
     + Execute() : void
-    + Undo() : void
     + GetDescription() : string
-  }
-
-  class CommandLogEntry <<record>> {
-    + SimTimeSeconds : double
-    + Description : string
   }
 
   class AdjustControlRodsCommand {
     - reactor : Reactor
     - newLevelRatio : double
-    - previousLevelRatio : double
     + Execute() : void
-    + Undo() : void
     + GetDescription() : string
   }
 
   class SetPumpFlowCommand {
     - pump : Pump
     - newFlowRatio : double
-    - previousFlowRatio : double
     + Execute() : void
-    + Undo() : void
     + GetDescription() : string
   }
 
   class ToggleAntiFreezeHeaterCommand {
     - heater : AntiFreezeHeater
     + Execute() : void
-    + Undo() : void
+    + GetDescription() : string
+  }
+
+  class SetTargetSpeedCommand {
+    - navigation : NavigationState
+    - targetSpeedMs : double
+    + Execute() : void
+    + GetDescription() : string
+  }
+
+  class TriggerSonarScanCommand {
+    - map : ArcticMap
+    - col : int
+    - row : int
+    + Execute() : void
     + GetDescription() : string
   }
 
   class CommandQueue <<Invoker>> {
     - pendingCommands : List<IControlCommand>
-    - executedHistory : List<CommandLogEntry>
+    - committedCommands : List<IControlCommand>
     - eventLog : ISimulationEventLog
     + Enqueue(cmd: IControlCommand) : void
-    + CommitPending(simTimeSeconds: double) : void
     + UndoLastPending() : void
+    + CommitPending() : void
+    + DrainCommitted() : IReadOnlyList<IControlCommand>
     + GetPendingCommands() : IReadOnlyList<IControlCommand>
-    + GetExecutedHistory() : IReadOnlyList<CommandLogEntry>
   }
 }
 
 IIceTerrain <|.. YoungIce
 IIceTerrain <|.. MultiYearIce
 IIceTerrain <|.. IceRidge
+IIceTerrain <|.. UnknownIceTerrain
 RealIceSector --> "1" IIceTerrain
 IIceSectorData <|.. RealIceSector
 IIceSectorData <|.. RadarFogOfWarProxy
@@ -212,14 +233,29 @@ IEmergencyEvent ..> RepairTeam
 IControlCommand <|.. AdjustControlRodsCommand
 IControlCommand <|.. SetPumpFlowCommand
 IControlCommand <|.. ToggleAntiFreezeHeaterCommand
+IControlCommand <|.. SetTargetSpeedCommand
+IControlCommand <|.. TriggerSonarScanCommand
 CommandQueue o-- "0..*" IControlCommand
-CommandQueue *-- "0..*" CommandLogEntry
 CommandQueue --> "1" ISimulationEventLog
 
+note bottom of RadarFogOfWarProxy
+  Deterministic Fog of War (D16):
+  Samples noise once at scan/exploration and caches it.
+  Getters are pure and never call IRandomSource.
+  Returns UnknownIceTerrain before exploration.
+  Reads radarPrecision (meters, 1-sigma) per query from IHull.
+end note
+
+note bottom of SecondaryLoopLeak
+  Phase 2 (D15): SecondaryLoopLeak is deferred.
+  MVP emergencies: FrozenValvesEvent and SensorMalfunctionEvent.
+end note
+
 note bottom of CommandQueue
-  Pause-friendly lifecycle (D5):
-  Paused mode queues into pendingCommands (UndoLastPending allowed).
-  Resume or Commit calls CommitPending(simTimeSeconds), executing
-  commands in order and logging them to executedHistory and eventLog.
+  Real-time command lifecycle (D5):
+  Paused = planning (Enqueue / UndoLastPending allowed).
+  Running = Enqueue + CommitPending immediately.
+  Commands execute only in Step stage 1 (DrainCommitted)
+  and log to ISimulationEventLog (category Command).
 end note
 @enduml

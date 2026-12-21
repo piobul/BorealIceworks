@@ -7,6 +7,17 @@ hide empty members
 hide circle
 
 package "Factions & Contracts (Abstract Factory)" {
+  enum FactionType {
+    OilConsortium
+    TransportLeague
+    PolarInstitute
+  }
+
+  class VoyageProgress <<record>> {
+    + SimTimeSeconds : double
+    + DistanceCoveredMeters : double
+  }
+
   interface IFactionMissionFactory <<AbstractFactory>> {
     + CreateContract(difficulty: int) : Contract
     + CreateFuelBatch(massKg: double) : Fuel
@@ -62,7 +73,7 @@ package "Fleet AI & Control (Strategy Pattern)" {
   }
 
   class ManualPlayerController {
-    - queuedCommands : List<IControlCommand>
+    - commandQueue : CommandQueue
     + DecideActions(ship: IcebreakerShip, sector: IIceSectorData, simTimeSeconds: double) : IReadOnlyList<IControlCommand>
   }
 
@@ -90,6 +101,8 @@ IFactionMissionFactory <|.. TransportLeagueFactory
 IFactionMissionFactory <|.. PolarInstituteFactory
 IFactionMissionFactory ..> Contract : creates
 
+Contract --> FactionType
+Contract ..> VoyageProgress
 Contract <|-- IcebreakingRouteContract
 Contract <|-- ConvoyEscortContract
 Contract <|-- StationPowerSupplyContract
@@ -100,17 +113,18 @@ IShipController <|.. AggressiveAICaptainStrategy
 HiredCaptain *-- "1" IShipController
 
 note bottom of IFactionMissionFactory
-  Each faction produces a cohesive contract and fuel bundle (D11):
-  OilConsortiumFactory creates IcebreakingRouteContract (high reward,
-  tight deadlineSeconds) with high-output MOXFuel (more waste, faster xenon);
-  TransportLeagueFactory creates ConvoyEscortContract with standard UraniumFuel;
-  PolarInstituteFactory creates StationPowerSupplyContract (long deadlineSeconds)
-  with low-enriched UraniumFuel and lower operational risk.
+  Each faction produces a cohesive contract and fuel bundle (D11, D18):
+  OilConsortiumFactory (MVP playable) creates IcebreakingRouteContract
+  with high-output MOXFuel (more waste, faster xenon).
+  TransportLeagueFactory (Phase 2) creates ConvoyEscortContract.
+  PolarInstituteFactory (Phase 2) creates StationPowerSupplyContract
+  (ship arrives, stays N hours, returns to port).
 end note
 
 note bottom of CautiousAICaptainStrategy
-  Phase 2 (D12): AI captains and hiring
+  Phase 2 (D12, D18): AI captains and HiredCaptain
   are deferred beyond the Stage-3 MVP.
-  MVP uses ManualPlayerController only.
+  MVP uses ManualPlayerController only, forwarding
+  committed commands from CommandQueue.DrainCommitted().
 end note
 @enduml
