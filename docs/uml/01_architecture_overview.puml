@@ -40,6 +40,7 @@ package "BorealIceworks.Core (Facade & Root)" #EAF2F8 {
     ~ Step(fixedDtSeconds: double) : void
     + SetPaused(paused: bool) : void
     + SetSpeedMultiplier(multiplier: int) : void
+    + TriggerScram() : void
     + QueueCommand(cmd: IControlCommand) : void
     + CommitPendingCommands() : void
     + UndoLastPendingCommand() : void
@@ -241,15 +242,17 @@ note top of RaylibGameWindow
 end note
 
 note right of SimulationFacade
-  Fixed timestep (D1, D6, D17):
+  Fixed timestep (D1, D6, D17, D20):
   Update(realDeltaSeconds) feeds an accumulator
   (FixedStepSeconds = 1.0, MaxStepsPerUpdate = 20,
   GameSecondsPerRealSecond = 60 in physics.json)
   and invokes internal Step(fixedDtSeconds) (stages 0-7).
+  TriggerScram() enqueues TriggerScramCommand immediately
+  without touching pending commands.
   Overflow warning is logged once per episode (D4).
   savegame.json stores schemaVersion = 1, seed,
   drawCount, accumulatorSeconds, sim time,
-  pendingState, committed & pending commands (D7, D16).
+  currentState, pendingState, committed & pending commands.
 end note
 
 note bottom of Company

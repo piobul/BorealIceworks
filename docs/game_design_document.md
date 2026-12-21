@@ -11,10 +11,10 @@ The player serves as chief reactor operator and fleet manager of **Boreal Icewor
 ## 2. Core Gameplay Loop (Real-Time with Fixed Physics Timestep)
 * **Time Scale & Units (D1, D2):** All simulation values use **coherent SI-based units** (`s`, `MWt` / `MWe`, `°C`, `m`, `kg`, `MJ`). `GameSecondsPerRealSecond` is a JSON parameter (default `60`, tutorial e.g. `120`). Balance guideline: pipeline freezing time in `data/physics.json` is on the order of 30–60 simulation minutes so `1x` gives the player several seconds of real time to react. Physics advances in fixed slices of `FixedStepSeconds = 1.0` simulation second via an accumulator capped at `MaxStepsPerUpdate = 20`.
 * **Simulation Pace (`Pause [Space]`, `1x`, `2x`, `3x`):**
-  * **Pause / Planning Mode (`Space`):** Nothing is added to the physics accumulator. Operator commands are placed into a pending list via `CommandQueue.Enqueue(cmd)` and the last pending command can be dropped via `UndoLastPending()` before committing (`D5`).
+  * **Pause / Planning Mode (`Space`):** Nothing is added to the physics accumulator. Operator commands are placed into a pending list via `CommandQueue.Enqueue(cmd)` and the last pending command can be dropped via `UndoLastPending()` before committing (`D5`). Operator SCRAM bypasses planning via `SimulationFacade.TriggerScram()` (`EnqueueImmediate`) and is never undoable.
   * **Running Mode (`1x` / `2x` / `3x`):** Pending commands commit on resume and execute in `Step` stage 1 with simulation timestamps. Commands issued while running commit immediately (`Enqueue` + `CommitPending`) and execute at the next tick. Already-executed physics cannot be undone.
 * **Coupled Cockpit & Slide-Out Drawers:**
-  * **Reactor & Power Control Room (Base Screen):** Live pixel-art cutaway of Reactor Bay #1, reactor state badge, analog/digital gauges, control rod and pump sliders, anti-freeze heater toggle, guarded `EMERGENCY SCRAM`, priority power grid bars, alarm log, and crew repair teams.
+  * **Reactor & Power Control Room (Base Screen):** Live pixel-art cutaway of Reactor Bay #1, reactor state badge, analog/digital gauges, control rod and pump sliders, anti-freeze heater toggle, always-enabled `EMERGENCY SCRAM`, priority power grid bars, alarm log, and crew repair teams.
   * **Pull-Down Arctic Navigation Chart (`TAB` / `M`):** Slides down from the top bulkhead. Features a pannable, zoomable sector grid, sector intelligence readout (`RadarFogOfWarProxy`), predefined `Route`, speed control, and active sonar scanning (`TriggerSonarScanCommand`). *(Player-drawn waypoints and polar overview minimap deferred to Phase 2.)*
   * **Pull-Up Weather & Contract Briefing (`C` / `W`):** Slides up from the bottom bulkhead. Displays ambient temperature (`°C`), wind speed (`m/s`), forecasts, pipeline freeze thresholds, active contract objectives, and remaining `deadlineSeconds` in simulation seconds.
 
@@ -24,7 +24,7 @@ The player serves as chief reactor operator and fleet manager of **Boreal Icewor
 
 ### 3.1 Nuclear Reactor & `ReactorPlant` Aggregate
 * **Fuel & Core (`ReactorCore`):** Supports `UraniumFuel` and high-output `MOXFuel`, generating `RadioactiveWaste` (activity and `halfLifeSeconds` tracked in coherent SI-based units).
-* **Operational States (`IReactorState` – Primary Pattern):** `ColdShutdownState`, `NormalOperationState`, `OverheatingAlertState`, `FrozenLoopState`, and `ScramEmergencyState` govern thermal physics and physical interlocks. Requested state changes from alarms or `ControlRoom` are deferred until stage 0 of the next fixed step (`D6`); operator SCRAM executes immediately in stage 1.
+* **Operational States (`IReactorState` – Primary Pattern, D20):** `ColdShutdownState`, `NormalOperationState`, `OverheatingAlertState`, `FrozenLoopState`, and `ScramEmergencyState` govern thermal physics, `SafetyPriority`, `AcceptsTransitionTo`, and physical interlocks. Requested state changes from sensors, `ControlRoom`, or states are deferred via `pendingState` until stage 0 of the next fixed step; operator SCRAM (`TriggerScramCommand`) executes immediately in stage 1 and clears `pendingState`. `ScramEmergencyState` is latched and exits only to `ColdShutdownState` when recovery hysteresis conditions are met.
 * **Xenon Poisoning (*Xenon Pit*):** Dropping reactor output rapidly after sustained high-power operation causes Xenon-135 buildup, temporarily limiting maximum thermal output (`MWt`) and risking core stall.
 * **Cooling & Steam Loops (`ReactorPlant` – D13):** Owns `Reactor`, `PrimaryLoop`, `SteamGenerator`, `SecondaryLoop`, `Turbine`, `Condenser`, `Generator`, `ShipPowerGrid`, `EmergencyCoolingSystem` (finite `waterReserveKg`), and `AntiFreezeHeater`.
 
@@ -40,7 +40,7 @@ The player serves as chief reactor operator and fleet manager of **Boreal Icewor
 
 ### 3.4 Ice Terrain, Navigation & Deterministic Fog of War (D14, D16)
 * **Terrain Types (`IIceTerrain`):** `YoungIce`, `MultiYearIce`, `IceRidge`, and `UnknownIceTerrain` (conservative null-object returned before a sector is explored).
-* **Navigation (`Route` & `NavigationState`):** Stage-3 MVP uses a predefined `Route` per contract. Players issue `SetTargetSpeedCommand` and `TriggerSonarScanCommand`. Player-drawn waypoints are Phase 2 and populate the same `Route`.
+* **Navigation (`Route` & `NavigationState`):** Stage-3 MVP uses a predefined `Route` per contract. Players issue `SetTargetSpeedCommand`, `TriggerSonarScanCommand`, and `TriggerScramCommand`. Player-drawn waypoints are Phase 2 and populate the same `Route`.
 * **Radar Uncertainty (`RadarFogOfWarProxy`):** Samples radar noise once at scan/exploration via `IRandomSource` and caches it so getters and UI rendering never advance the RNG stream. Physics (`Step` stage 5) always uses `RealIceSector`.
 
 ### 3.5 Emergencies & Repair Teams (D15)
@@ -61,7 +61,7 @@ Each faction provides a distinct contract type/variant, reward/deadline profile,
 ### 3.7 Voyage End Conditions (`VoyageOutcome` – D8)
 * **`InProgress`:** Active simulation continues.
 * **`Completed`:** Contract objective met before any failure condition triggers.
-* **`FailedMeltdown`:** Core temperature (`°C`) exceeds the critical threshold from `data/physics.json` for `N` consecutive simulation seconds (tracked by `VoyageOutcomeEvaluator`).
+* **`FailedMeltdown`:** Core temperature (`°C`) exceeds the critical threshold from `data/physics.json` for `N` consecutive simulation seconds (tracked by `VoyageOutcomeEvaluator`, unaffected by reactor state changes).
 * **`FailedHullLost`:** Hull integrity ratio drops to `0`.
 * **`FailedDeadline`:** `Contract.IsFailed(progress)` triggers because elapsed simulation time exceeds `deadlineSeconds`.
 
@@ -86,10 +86,10 @@ At voyage end, `SummaryScreen` reads the unified `ISimulationEventLog` (edge-tri
 ## 5. MVP Scope Freeze (D12)
 * **Stage-3 MVP (in scope):**
   * 1 icebreaker ship with `ReactorPlant` aggregate
-  * 1 nuclear reactor with all 5 `IReactorState` modes
+  * 1 nuclear reactor with all 5 `IReactorState` modes and unified D20 SCRAM
   * Manual player control (`ManualPlayerController`)
   * Playable `IcebreakingRouteContract` (*Oil Consortium* with `MOXFuel` and *Polar Institute* with low-enriched `UraniumFuel`)
-  * Predefined `Route` with speed & sonar commands
+  * Predefined `Route` with speed, sonar, and SCRAM commands
   * MVP emergencies (`FrozenValvesEvent`, `SensorMalfunctionEvent`) and `RepairTeam`
   * Pre-voyage Loadout screen (no market/hiring)
   * Simplified Arctic sector grid map (pannable/zoomable)

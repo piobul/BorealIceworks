@@ -8,6 +8,8 @@ hide circle
 
 package "core & State Pattern" {
   interface IReactorState <<State>> #D5F5E3 {
+    + SafetyPriority : int
+    + AcceptsTransitionTo(target: IReactorState) : bool
     + UpdatePhysics(reactor: Reactor, context: ReactorContext) : void
     + CanAdjustControlRods() : bool
     + CanFlowSecondaryLoop() : bool
@@ -15,11 +17,11 @@ package "core & State Pattern" {
   }
 
   note top of IReactorState
-    Primary pattern (Stage 2/3, D10):
-    Instead of a ReactorState enum and nested if/else branches,
-    each state encapsulates its own physics and interlocks
-    (e.g. FrozenLoopState blocks secondary steam flow,
-    ScramEmergencyState blocks control-rod withdrawal).
+    Primary pattern (Stage 2/3, D10, D20):
+    Each state owns SafetyPriority and AcceptsTransitionTo(target)
+    (no if/switch on state type/name in Reactor).
+    SafetyPriority: ScramEmergency=4, OverheatingAlert=3,
+    FrozenLoop=2, NormalOperation=1, ColdShutdown=0.
   end note
 
   class ReactorContext <<record>> {
@@ -49,6 +51,8 @@ package "core & State Pattern" {
   }
 
   class ColdShutdownState #D5F5E3 {
+    + SafetyPriority : int
+    + AcceptsTransitionTo(target: IReactorState) : bool
     + UpdatePhysics(reactor: Reactor, context: ReactorContext) : void
     + CanAdjustControlRods() : bool
     + CanFlowSecondaryLoop() : bool
@@ -56,6 +60,8 @@ package "core & State Pattern" {
   }
 
   class NormalOperationState #D5F5E3 {
+    + SafetyPriority : int
+    + AcceptsTransitionTo(target: IReactorState) : bool
     + UpdatePhysics(reactor: Reactor, context: ReactorContext) : void
     + CanAdjustControlRods() : bool
     + CanFlowSecondaryLoop() : bool
@@ -63,6 +69,8 @@ package "core & State Pattern" {
   }
 
   class OverheatingAlertState #D5F5E3 {
+    + SafetyPriority : int
+    + AcceptsTransitionTo(target: IReactorState) : bool
     + UpdatePhysics(reactor: Reactor, context: ReactorContext) : void
     + CanAdjustControlRods() : bool
     + CanFlowSecondaryLoop() : bool
@@ -70,6 +78,8 @@ package "core & State Pattern" {
   }
 
   class FrozenLoopState #D5F5E3 {
+    + SafetyPriority : int
+    + AcceptsTransitionTo(target: IReactorState) : bool
     + UpdatePhysics(reactor: Reactor, context: ReactorContext) : void
     + CanAdjustControlRods() : bool
     + CanFlowSecondaryLoop() : bool
@@ -77,6 +87,8 @@ package "core & State Pattern" {
   }
 
   class ScramEmergencyState #D5F5E3 {
+    + SafetyPriority : int
+    + AcceptsTransitionTo(target: IReactorState) : bool
     + UpdatePhysics(reactor: Reactor, context: ReactorContext) : void
     + CanAdjustControlRods() : bool
     + CanFlowSecondaryLoop() : bool
@@ -93,9 +105,10 @@ package "core & State Pattern" {
     - moderator : Moderator
     - currentState : IReactorState
     - pendingState : IReactorState
+    - states : IReadOnlyDictionary<string, IReactorState>
     - xenonPoisoningRatio : double
     - eventLog : ISimulationEventLog
-    + SetState(newState: IReactorState) : void
+    + SetState(target: IReactorState) : bool
     + ApplyPendingState() : void
     + UpdateTick(context: ReactorContext) : void
     + AdjustControlRods(levelRatio: double) : bool
@@ -353,13 +366,16 @@ UraniumFuel -[hidden]down- ControlRoom
 ScramEmergencyState -[hidden]down- Sensor
 
 note bottom of Reactor
-  Deferred vs. immediate SCRAM (D6, D13):
-  SetState() stores pendingState only for sensor/ControlRoom
-  requests; ApplyPendingState() runs at stage 0 of the next step.
-  Operator TriggerScram() in stage 1 changes state immediately
-  (before stage 3 physics). Inside ReactorPlant.Step, cooling loops
-  and ReactorContext.HeatRemovedMw use temperatures from the end
-  of the previous step (one-step lag, explicit Euler).
+  Transitions & SCRAM (D6, D13, D20):
+  Allowed exits:
+  - ColdShutdown(0) -> NormalOperation, ScramEmergency
+  - NormalOperation(1) -> OverheatingAlert, FrozenLoop, ColdShutdown, ScramEmergency
+  - FrozenLoop(2) -> NormalOperation, OverheatingAlert, ScramEmergency
+  - OverheatingAlert(3) -> NormalOperation, ScramEmergency
+  - ScramEmergency(4) -> ColdShutdown only (latched)
+  SetState(target): deferred request (stage 3/6); applied at stage 0 of next step.
+  TriggerScram(): immediate (stage 1), clears pendingState, Critical log.
+  ReactorPlant.Step uses previous-step end temperatures (one-step lag, explicit Euler).
 end note
 
 note bottom of AlarmSystem

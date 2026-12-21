@@ -15,7 +15,7 @@
 2. **Pre-Voyage Loadout Screen (`LoadoutScreen` – D18):** Replaces the full port screen in Stage-3 MVP. Pick faction/contract (**Oil Consortium** with `MOXFuel` or **Polar Institute** with low-enriched `UraniumFuel`, both playable in MVP via `IcebreakingRouteContract`; **Transport League** shown as locked / Phase 2) and bolt on hull upgrades (`HullDecorator`). *(No port market trading or captain hiring in MVP.)*
 3. **Active Voyage – Reactor & Power Control Room (Primary Live Screen):**
    * **Left Viewport:** Live pixel-art cross-section of Reactor Bay #1 (core glow intensity, steam vents, and crew status driven by live telemetry).
-   * **Center Console:** Reactor state badge (`IReactorState`), gauges (Core Temp `°C`, Pressure, Turbine RPM, Steam Output, Radioactive Waste), Xenon Poisoning bar, sliders for Control Rod Insertion and Primary Pump Flow (creating **one** command on mouse release per D5; showing planned values via `GetPlannedValues()` while planning), Anti-Freeze Heater toggle, and guarded `EMERGENCY SCRAM` button.
+   * **Center Console:** Reactor state badge (`IReactorState`), gauges (Core Temp `°C`, Pressure, Turbine RPM, Steam Output, Radioactive Waste), Xenon Poisoning bar, sliders for Control Rod Insertion and Primary Pump Flow (creating **one** command on mouse release per D5; showing planned values via `GetPlannedValues()` while planning), Anti-Freeze Heater toggle, and an always-enabled `EMERGENCY SCRAM` button (active in pause and running modes; never undoable; `Ctrl+Z` does not affect it).
    * **Right Panel:** `ShipPowerGrid` (`Composite`) allocation bars showing demand vs. delivered `MWe` (`PowerDistribution`) and leaf-level priority shedding indicators across `PropulsionMotor`, `AntiFreezeHeater`, and `RadarSystem`.
    * **Bottom Strip:** Real-time `Alarm Log` (backed by `ISimulationEventLog`), `Crew Teams` status/assignment, pace controls (`Pause [Space]` = planning mode, `1x`, `2x`, `3x`), `Undo`, and `Commit Action`.
 4. **Top Pull-Down Drawer (`TAB` / `M`) – Interactive Arctic Navigation Chart:**
@@ -29,10 +29,11 @@
 
 ---
 
-## 3. Command & Pause Behavior (D5)
+## 3. Command & Pause Behavior (D5, D20)
 * **Pause (`Space`) = Planning Mode:** Physics accumulation stops (`accumulatorSeconds` does not grow). Adjusting sliders (one command on mouse release), toggles, or buttons appends `IControlCommand` items to the pending list via `CommandQueue.Enqueue(cmd)` without changing live reactor values yet. Sliders display planned values from `SimulationFacade.GetPlannedValues()`.
-* **Undo (`Ctrl + Z`):** Calls `CommandQueue.UndoLastPending()` to discard the most recently queued pending command in planning mode only. Has no effect once committed.
+* **Undo (`Ctrl + Z`):** Calls `CommandQueue.UndoLastPending()` to discard the most recently queued pending command in planning mode only. Has no effect once committed, and never affects `TriggerScramCommand`.
 * **Commit Action (or Resume):** Calls `CommandQueue.CommitPending()`, moving all pending commands into the committed buffer so they execute in `Step` stage 1 of the next tick and log to `ISimulationEventLog` (category `Command`).
+* **Operator SCRAM (`SimulationFacade.TriggerScram()`):** Always active (in pause and running modes). Calls `CommandQueue.EnqueueImmediate(new TriggerScramCommand(...))` directly into the committed buffer without touching pending commands; executes in stage 1 of the first step after resume (or next tick if running) and is never undoable.
 * **Running Mode (`1x` / `2x` / `3x`):** `SimulationFacade.QueueCommand` calls `Enqueue` + `CommitPending` immediately. Commands execute in `Step` stage 1, log to `ISimulationEventLog`, and cannot be undone.
 
 ---
@@ -46,4 +47,4 @@
 | `C` or `W` | Toggle Bottom Pull-Up Weather & Contract Drawer |
 | `Right / Middle Drag` | Pan Arctic Navigation Map (`Camera2D`) |
 | `Mouse Wheel` | Zoom Arctic Navigation Map |
-| `Ctrl + Z` | Undo Last Pending Command (Planning Mode Only) |
+| `Ctrl + Z` | Undo Last Pending Command (Planning Mode Only; never affects SCRAM) |

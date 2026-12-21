@@ -196,11 +196,18 @@ package "Emergencies & Operator Commands (Command Pattern)" {
     + GetDescription() : string
   }
 
+  class TriggerScramCommand {
+    - reactor : Reactor
+    + Execute() : void
+    + GetDescription() : string
+  }
+
   class CommandQueue <<Invoker>> {
     - pendingCommands : List<IControlCommand>
     - committedCommands : List<IControlCommand>
     - eventLog : ISimulationEventLog
     + Enqueue(cmd: IControlCommand) : void
+    + EnqueueImmediate(cmd: IControlCommand) : void
     + UndoLastPending() : void
     + CommitPending() : void
     + DrainCommitted() : IReadOnlyList<IControlCommand>
@@ -235,6 +242,7 @@ IControlCommand <|.. SetPumpFlowCommand
 IControlCommand <|.. ToggleAntiFreezeHeaterCommand
 IControlCommand <|.. SetTargetSpeedCommand
 IControlCommand <|.. TriggerSonarScanCommand
+IControlCommand <|.. TriggerScramCommand
 CommandQueue o-- "0..*" IControlCommand
 CommandQueue --> "1" ISimulationEventLog
 
@@ -252,9 +260,12 @@ note bottom of SecondaryLoopLeak
 end note
 
 note bottom of CommandQueue
-  Real-time command lifecycle (D5):
+  Real-time command lifecycle (D5, D20):
   Paused = planning (Enqueue / UndoLastPending allowed).
   Running = Enqueue + CommitPending immediately.
+  EnqueueImmediate writes directly to committedCommands
+  (used by SimulationFacade.TriggerScram() for TriggerScramCommand,
+  never undoable, does not touch pendingCommands).
   Commands execute only in Step stage 1 (DrainCommitted)
   and log to ISimulationEventLog (category Command).
 end note

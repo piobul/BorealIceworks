@@ -13,10 +13,10 @@ In **Boreal Iceworks**, you operate a nuclear-powered icebreaker for a private A
 * **Interactive Arctic Navigation & Weather Drawers:** Open the pull-down navigation chart (`TAB` / `M`) to pan, zoom, and inspect ice sectors under deterministic *Fog of War* uncertainty (`Proxy` pattern). Pull up the environmental and contract drawer (`C` / `W`) to monitor sub-zero temperatures, blizzards, and contract deadlines in simulation seconds.
 
 ### MVP Scope Freeze (Stage 3 vs. Phase 2)
-* **Stage-3 MVP (in scope):** 1 icebreaker ship, 1 `ReactorPlant` (nuclear reactor + loops + grid), manual player control, playable `IcebreakingRouteContract` (*Oil Consortium* with `MOXFuel` and *Polar Institute* with low-enriched `UraniumFuel`), predefined `Route` with target speed & sonar scan commands, MVP emergencies (`FrozenValvesEvent`, `SensorMalfunctionEvent`) with `RepairTeam`, pre-voyage Loadout screen, and a simplified Arctic grid map.
+* **Stage-3 MVP (in scope):** 1 icebreaker ship, 1 `ReactorPlant` (nuclear reactor + loops + grid), manual player control, playable `IcebreakingRouteContract` (*Oil Consortium* with `MOXFuel` and *Polar Institute* with low-enriched `UraniumFuel`), predefined `Route` with target speed, sonar scan, and `TriggerScramCommand`, MVP emergencies (`FrozenValvesEvent`, `SensorMalfunctionEvent`) with `RepairTeam`, pre-voyage Loadout screen, and a simplified Arctic grid map.
 * **Phase 2 (deferred):** AI captains and hiring (`HiredCaptain`/`Company.captains`), frazil ice condenser clogging, wake refreezing (`WeatherState.GetWakeRefreezeRate()`), hull icing, player-drawn waypoints, `ConvoyEscortContract` (*Transport League* locked), `StationPowerSupplyContract`, `SecondaryLoopLeak`, port market/trading, `Fleet Archive`, polar overview minimap, and audio/sound effects.
 
-See [`docs/decisions.md`](docs/decisions.md) (D1–D19) for all recorded architectural decisions and plain-language rationale.
+See [`docs/decisions.md`](docs/decisions.md) (D1–D20) for all recorded architectural decisions and plain-language rationale.
 
 ---
 
@@ -24,12 +24,12 @@ See [`docs/decisions.md`](docs/decisions.md) (D1–D19) for all recorded archite
 
 The codebase follows **SOLID** principles with strict separation between the deterministic domain engine (`BorealIceworks.Core`) and the presentation layer (`BorealIceworks.UI2D`). All physical constants use **coherent SI-based units (`°C` and `MW` accepted)** loaded from JSON (`data/physics.json`), randomness is injected via `IRandomSource`, and domain events flow into a single `ISimulationEventLog`.
 
-Each fixed simulation step runs stages **0–7** in strict order (`Reactor.ApplyPendingState()`, commands, emergencies, `ReactorPlant.Step`, `ShipPowerGrid` allocation, navigation/hull wear on `RealIceSector`, sensors/observers storing `pendingState`, and economy/contract/`VoyageOutcomeEvaluator`/telemetry snapshot).
+Each fixed simulation step runs stages **0–7** in strict order (`Reactor.ApplyPendingState()`, commands including immediate `TriggerScramCommand`, emergencies, `ReactorPlant.Step`, `ShipPowerGrid` allocation, navigation/hull wear on `RealIceSector`, sensors/observers requesting `SetState` for `pendingState`, and economy/contract/`VoyageOutcomeEvaluator`/telemetry snapshot).
 
-1. **State (`IReactorState` – Primary Pattern):** Encapsulates reactor physics and control interlocks across `ColdShutdownState`, `NormalOperationState`, `OverheatingAlertState`, `FrozenLoopState`, and `ScramEmergencyState` (deferred state transitions from sensors/`ControlRoom` applied at stage 0 of the next step; operator SCRAM executes immediately in stage 1).
+1. **State (`IReactorState` – Primary Pattern):** Encapsulates reactor physics, `SafetyPriority`, `AcceptsTransitionTo`, and interlocks across `ColdShutdownState`, `NormalOperationState`, `OverheatingAlertState`, `FrozenLoopState`, and `ScramEmergencyState` (latched exit only to `ColdShutdownState`; deferred sensor/state requests apply at stage 0 of the next step; operator SCRAM via `TriggerScramCommand` takes effect immediately in stage 1, D20).
 2. **Observer (`ISensorObserver`):** Decouples physical sensors (`TemperatureSensor`, `PressureSensor`, `RadiationSensor`) from `AlarmSystem` and `BlackBoxLogger`, both recording edge-triggered events to `ISimulationEventLog`.
-3. **Facade (`SimulationFacade`):** Single entry point for the 2D UI (`Update(realDeltaSeconds)`, `SetPaused(bool)`, `IsPaused`, `SetSpeedMultiplier(int)`, `QueueCommand`, `CommitPendingCommands`, `UndoLastPendingCommand`, `GetTelemetrySnapshot`, `GetEvents`, `GetSectorIntel`, `GetWeatherSnapshot`, `GetContractSnapshot`, `GetPlannedValues`, `GetVoyageOutcome`, `SaveGame`, `LoadGame`). `Step` is `internal`.
-4. **Command (`IControlCommand` / `CommandQueue`):** Queues pending operator commands in pause/planning mode (`Enqueue`, `UndoLastPending`, `CommitPending`, `DrainCommitted`). Commands execute only in `Step` stage 1 and log to `ISimulationEventLog` (no undo of executed physics).
+3. **Facade (`SimulationFacade`):** Single entry point for the 2D UI (`Update(realDeltaSeconds)`, `SetPaused(bool)`, `IsPaused`, `SetSpeedMultiplier(int)`, `TriggerScram()`, `QueueCommand`, `CommitPendingCommands`, `UndoLastPendingCommand`, `GetTelemetrySnapshot`, `GetEvents`, `GetSectorIntel`, `GetWeatherSnapshot`, `GetContractSnapshot`, `GetPlannedValues`, `GetVoyageOutcome`, `SaveGame`, `LoadGame`). `Step` is `internal`.
+4. **Command (`IControlCommand` / `CommandQueue`):** Queues pending operator commands in pause/planning mode (`Enqueue`, `EnqueueImmediate`, `UndoLastPending`, `CommitPending`, `DrainCommitted`). Commands execute only in `Step` stage 1 and log to `ISimulationEventLog` (no undo of executed physics; `TriggerScramCommand` bypasses planning).
 5. **Decorator (`IHull` / `HullDecorator`):** Modular, layered hull upgrades (`ReinforcedBowDecorator`, `ThermalInsulationDecorator`, `SonarArrayDecorator`) with `virtual` delegating base members.
 6. **Proxy (`IIceSectorData` / `RadarFogOfWarProxy`):** Wraps `RealIceSector` to cache seeded radar/sonar uncertainty margins sampled once at scan/exploration and returns `UnknownIceTerrain` before exploration.
 7. **Strategy (`IShipController`):** Swaps cleanly between `ManualPlayerController` (draining `CommandQueue`) and AI captain strategies (`CautiousAICaptainStrategy`, `AggressiveAICaptainStrategy` – Phase 2).
@@ -46,7 +46,7 @@ BorealIceworks/
 ├── Directory.Build.props       # Shared MSBuild props (TargetFramework=net11.0, Nullable, ImplicitUsings)
 ├── README.md
 ├── docs/                       # Design docs, ADRs, roadmap, UI spec, screenshots, and PlantUML diagrams
-│   ├── decisions.md            # Architecture decisions D1–D19 and naming unification table
+│   ├── decisions.md            # Architecture decisions D1–D20 and naming unification table
 │   ├── roadmap.md              # Sequential MVP & Phase 2 implementation checklist
 │   ├── game_design_document.md # Core mechanics, emergencies, faction differences, MVP freeze
 │   ├── tech_architecture_plan.md
