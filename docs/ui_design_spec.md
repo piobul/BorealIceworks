@@ -12,7 +12,7 @@
 ## 2. Screen Flow & Slide-Out Drawers
 
 1. **Main Menu (`MainMenuScreen`):** Title emblem (*Boreal Iceworks – Keep the Core Cool. Keep the Route Open.*), `New Company`, `Resume Voyage`, `Fleet Archive` *(Phase 2 – locked)*, `Settings`, and `Quit`.
-2. **Pre-Voyage Loadout Screen (`LoadoutScreen` – D18):** Replaces the full port screen in Stage-3 MVP. Pick faction/contract (only `OilConsortiumFactory` / `IcebreakingRouteContract` is playable; *Transport League* and *Polar Institute* shown as locked / Phase 2) and bolt on hull upgrades (`HullDecorator`). *(No port market trading or captain hiring in MVP.)*
+2. **Pre-Voyage Loadout Screen (`LoadoutScreen` – D18):** Replaces the full port screen in Stage-3 MVP. Pick faction/contract (**Oil Consortium** with `MOXFuel` or **Polar Institute** with low-enriched `UraniumFuel`, both playable in MVP via `IcebreakingRouteContract`; **Transport League** shown as locked / Phase 2) and bolt on hull upgrades (`HullDecorator`). *(No port market trading or captain hiring in MVP.)*
 3. **Active Voyage – Reactor & Power Control Room (Primary Live Screen):**
    * **Left Viewport:** Live pixel-art cross-section of Reactor Bay #1 (core glow intensity, steam vents, and crew status driven by live telemetry).
    * **Center Console:** Reactor state badge (`IReactorState`), gauges (Core Temp `°C`, Pressure, Turbine RPM, Steam Output, Radioactive Waste), Xenon Poisoning bar, sliders for Control Rod Insertion and Primary Pump Flow (creating **one** command on mouse release per D5; showing planned values via `GetPlannedValues()` while planning), Anti-Freeze Heater toggle, and guarded `EMERGENCY SCRAM` button.

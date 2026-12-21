@@ -16,7 +16,7 @@ The player serves as chief reactor operator and fleet manager of **Boreal Icewor
 * **Coupled Cockpit & Slide-Out Drawers:**
   * **Reactor & Power Control Room (Base Screen):** Live pixel-art cutaway of Reactor Bay #1, reactor state badge, analog/digital gauges, control rod and pump sliders, anti-freeze heater toggle, guarded `EMERGENCY SCRAM`, priority power grid bars, alarm log, and crew repair teams.
   * **Pull-Down Arctic Navigation Chart (`TAB` / `M`):** Slides down from the top bulkhead. Features a pannable, zoomable sector grid, sector intelligence readout (`RadarFogOfWarProxy`), predefined `Route`, speed control, and active sonar scanning (`TriggerSonarScanCommand`). *(Player-drawn waypoints and polar overview minimap deferred to Phase 2.)*
-  * **Pull-Up Weather & Contract Briefing (`C` / `W`):** Slides up from the bottom bulkhead. Displays ambient temperature (`°C`), wind speed (`m/s`), forecasts, pipeline freeze thresholds, active contract objectives, and remaining `deadlineSeconds`.
+  * **Pull-Up Weather & Contract Briefing (`C` / `W`):** Slides up from the bottom bulkhead. Displays ambient temperature (`°C`), wind speed (`m/s`), forecasts, pipeline freeze thresholds, active contract objectives, and remaining `deadlineSeconds` in simulation seconds.
 
 ---
 
@@ -24,7 +24,7 @@ The player serves as chief reactor operator and fleet manager of **Boreal Icewor
 
 ### 3.1 Nuclear Reactor & `ReactorPlant` Aggregate
 * **Fuel & Core (`ReactorCore`):** Supports `UraniumFuel` and high-output `MOXFuel`, generating `RadioactiveWaste` (activity and `halfLifeSeconds` tracked in coherent SI-based units).
-* **Operational States (`IReactorState` – Primary Pattern):** `ColdShutdownState`, `NormalOperationState`, `OverheatingAlertState`, `FrozenLoopState`, and `ScramEmergencyState` govern thermal physics and physical interlocks. Requested state changes from alarms or `ControlRoom` are deferred until stage 0 of the next fixed step (`D6`).
+* **Operational States (`IReactorState` – Primary Pattern):** `ColdShutdownState`, `NormalOperationState`, `OverheatingAlertState`, `FrozenLoopState`, and `ScramEmergencyState` govern thermal physics and physical interlocks. Requested state changes from alarms or `ControlRoom` are deferred until stage 0 of the next fixed step (`D6`); operator SCRAM executes immediately in stage 1.
 * **Xenon Poisoning (*Xenon Pit*):** Dropping reactor output rapidly after sustained high-power operation causes Xenon-135 buildup, temporarily limiting maximum thermal output (`MWt`) and risking core stall.
 * **Cooling & Steam Loops (`ReactorPlant` – D13):** Owns `Reactor`, `PrimaryLoop`, `SteamGenerator`, `SecondaryLoop`, `Turbine`, `Condenser`, `Generator`, `ShipPowerGrid`, `EmergencyCoolingSystem` (finite `waterReserveKg`), and `AntiFreezeHeater`.
 
@@ -50,13 +50,13 @@ Active emergencies tick every simulation step (`Tick(fixedDtSeconds)`) and can e
 * **`SecondaryLoopLeak` *(Phase 2)*:** Deferred beyond Stage-3 MVP.
 
 ### 3.6 Factions & Mechanical Differences (Abstract Factory – D11)
-Each faction provides a distinct contract type, reward/deadline profile, and nuclear fuel trade-off through `IFactionMissionFactory`:
+Each faction provides a distinct contract type/variant, reward/deadline profile, and nuclear fuel trade-off through `IFactionMissionFactory`:
 
 | Faction | Contract Type | Reward & Deadline | Fuel Batch | Operational Trade-Off |
 | :--- | :--- | :--- | :--- | :--- |
 | **Oil Consortium *(MVP)*** | `IcebreakingRouteContract` | High reward, tight `deadlineSeconds` | `MOXFuel` | More thermal power (`MWt`), more `RadioactiveWaste`, faster xenon buildup |
+| **Polar Institute *(MVP)*** | `IcebreakingRouteContract` *(variant; `StationPowerSupplyContract` is Phase 2: arrive, stay N hours, return)* | Lower reward, longer `deadlineSeconds` | Low-enriched `UraniumFuel` | Lower operational risk and waste output |
 | **Transport League *(Phase 2)*** | `ConvoyEscortContract` | Medium reward, moderate `deadlineSeconds` | Standard `UraniumFuel` | Wake-refreezing constraint *(Phase 2)* |
-| **Polar Institute *(Phase 2)*** | `StationPowerSupplyContract` *(Phase 2: arrive, stay N hours, return)* | Lower reward, long `deadlineSeconds` | Low-enriched `UraniumFuel` | Lower operational risk and waste output |
 
 ### 3.7 Voyage End Conditions (`VoyageOutcome` – D8)
 * **`InProgress`:** Active simulation continues.
@@ -88,15 +88,15 @@ At voyage end, `SummaryScreen` reads the unified `ISimulationEventLog` (edge-tri
   * 1 icebreaker ship with `ReactorPlant` aggregate
   * 1 nuclear reactor with all 5 `IReactorState` modes
   * Manual player control (`ManualPlayerController`)
-  * Playable `IcebreakingRouteContract` (*Oil Consortium*)
+  * Playable `IcebreakingRouteContract` (*Oil Consortium* with `MOXFuel` and *Polar Institute* with low-enriched `UraniumFuel`)
   * Predefined `Route` with speed & sonar commands
   * MVP emergencies (`FrozenValvesEvent`, `SensorMalfunctionEvent`) and `RepairTeam`
   * Pre-voyage Loadout screen (no market/hiring)
   * Simplified Arctic sector grid map (pannable/zoomable)
 * **Phase 2 (deferred — not designed for Stage 3):**
-  * AI captains (`CautiousAICaptainStrategy`, `AggressiveAICaptainStrategy`), `HiredCaptain`, and hiring
+  * AI captains (`CautiousAICaptainStrategy`, `AggressiveAICaptainStrategy`), narrowing `IShipController.DecideActions` parameter from `IcebreakerShip` to a read-only ship view, `HiredCaptain`, and hiring
   * Player-drawn waypoints
-  * `StationPowerSupplyContract` and `SecondaryLoopLeak`
+  * `ConvoyEscortContract`, `StationPowerSupplyContract`, and `SecondaryLoopLeak`
   * Frazil ice condenser clogging, wake refreezing, and hull icing
   * Port market / trading hub and `Fleet Archive`
   * Polar overview minimap

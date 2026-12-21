@@ -1,6 +1,6 @@
 # Technical Architecture Plan – Boreal Iceworks
 
-See [`docs/decisions.md`](decisions.md) (D1–D18) for the rationale behind every architectural choice and the full naming unification table.
+See [`docs/decisions.md`](decisions.md) (D1–D19) for the rationale behind every architectural choice and the full naming unification table.
 
 ---
 
@@ -20,7 +20,7 @@ All collections exposed outside domain classes use `IReadOnlyList<T>`.
 
 ### 2.2 Fixed 8-Stage Step Order (Stages 0–7)
 0. `Reactor.ApplyPendingState()` — deferred state change from the previous step runs **before** any command so SCRAM interlocks apply to commands in the same step.
-1. `IShipController.DecideActions(...)` supplies commands (`ManualPlayerController` returns `CommandQueue.DrainCommitted()`); they are executed, stamped with simulation time, and logged to `ISimulationEventLog`.
+1. `IShipController.DecideActions(...)` supplies commands (`ManualPlayerController` returns `CommandQueue.DrainCommitted()`); they are executed, stamped with simulation time, and logged to `ISimulationEventLog`. `Reactor.TriggerScram()` called by the operator's SCRAM command in stage 1 changes state **immediately** (before stage 3 physics); only state-change requests coming from sensors/`ControlRoom` are deferred through `pendingState` to stage 0 of the next step.
 2. Emergencies: roll new events (via `IRandomSource`), call `Tick(fixedDtSeconds)` on active ones, and resolve via `RepairTeam`.
 3. `ReactorPlant.Step(fixedDtSeconds)`: reactor physics via `IReactorState`, primary/secondary loops, steam generator, turbine/condenser/generator.
 4. `ShipPowerGrid` allocation via **Composite** (inside `ReactorPlant`).
@@ -53,7 +53,7 @@ All collections exposed outside domain classes use `IReadOnlyList<T>`.
 5. **Decorator (`IHull` / `HullDecorator`):** Modular layered upgrades (`ReinforcedBowDecorator`, `ThermalInsulationDecorator`, `SonarArrayDecorator`) with `virtual` delegating base methods (`03_ship_ice_emergencies.puml`).
 6. **Proxy (`IIceSectorData` / `RadarFogOfWarProxy`):** Wraps `RealIceSector` with cached noise sampled once via `IRandomSource` (`03_ship_ice_emergencies.puml`).
 7. **Strategy (`IShipController`):** Swaps between `ManualPlayerController` (draining `CommandQueue`) and AI captain strategies (`CautiousAICaptainStrategy`, `AggressiveAICaptainStrategy` – Phase 2) (`04_world_factions_fleet.puml`).
-8. **Abstract Factory (`IFactionMissionFactory`):** Produces cohesive contract and fuel bundles for `OilConsortiumFactory` (MVP playable), `TransportLeagueFactory` (Phase 2), and `PolarInstituteFactory` (Phase 2) (`04_world_factions_fleet.puml`).
+8. **Abstract Factory (`IFactionMissionFactory`):** Produces cohesive contract and fuel bundles for `OilConsortiumFactory` (`MOXFuel`, MVP playable), `PolarInstituteFactory` (low-enriched `UraniumFuel` + `IcebreakingRouteContract` variant, MVP playable), and `TransportLeagueFactory` (Phase 2) (`04_world_factions_fleet.puml`).
 9. **Composite (`IPowerConsumer` / `PowerSubsystemGroup`):** Treats individual consumers and groups uniformly; `ShipPowerGrid` flattens to leaves and sheds from lowest leaf `Priority` upwards (`05_power_grid_composite.puml`).
 
 ### Declared Polymorphic Interfaces (Course Form – D10)

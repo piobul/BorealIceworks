@@ -353,12 +353,13 @@ UraniumFuel -[hidden]down- ControlRoom
 ScramEmergencyState -[hidden]down- Sensor
 
 note bottom of Reactor
-  Deferred state switch (D6):
-  SetState() stores pendingState only.
-  ApplyPendingState() executes at stage 0
-  of the next fixed simulation step (before commands).
-  Every physics method receives fixedDtSeconds
-  directly or reads it from ReactorContext (D13).
+  Deferred vs. immediate SCRAM (D6, D13):
+  SetState() stores pendingState only for sensor/ControlRoom
+  requests; ApplyPendingState() runs at stage 0 of the next step.
+  Operator TriggerScram() in stage 1 changes state immediately
+  (before stage 3 physics). Inside ReactorPlant.Step, cooling loops
+  and ReactorContext.HeatRemovedMw use temperatures from the end
+  of the previous step (one-step lag, explicit Euler).
 end note
 
 note bottom of AlarmSystem
