@@ -12,7 +12,7 @@ Source of truth: real-time simulation with fixed timestep (D1). Paths are relati
 - [X] **1.3 Physics config records** — immutable config records loaded from `data/physics.json` (including D20 hysteresis thresholds) — *Depends on:* 0.2 — *DoD:* xUnit tests verify valid deserialization and clear errors on missing required fields or out-of-range values.
 
 ## Phase 2 — Fuel and Core
-- [ ] **2.1 Fuel hierarchy** — `Fuel.cs`, `UraniumFuel.cs`, `MOXFuel.cs`, `RadioactiveWaste.cs` — *Depends on:* 1.3 — *DoD:* xUnit tests verify depletion bounds at zero mass, `UraniumFuel` vs. `MOXFuel` thermal/waste differences, and waste activity monotonicity over `elapsedSeconds`.
+- [X] **2.1 Fuel hierarchy** — `Fuel.cs`, `UraniumFuel.cs`, `MOXFuel.cs`, `RadioactiveWaste.cs` — *Depends on:* 1.3 — *DoD:* xUnit tests verify depletion bounds at zero mass, `UraniumFuel` vs. `MOXFuel` thermal/waste differences, and waste activity monotonicity over `elapsedSeconds`.
 - [ ] **2.2 Rods, moderator & core** — `FuelRod.cs`, `ControlRod.cs`, `Moderator.cs`, `ModeratorType`, `ReactorCore.cs` (incl. xenon) — *Depends on:* 2.1 — *DoD:* xUnit tests verify rod insertion clamped to `[0, 1]`, xenon poisoning bounds, and non-negative thermal output for zero or negative `dt`.
 
 ## Phase 3 — Reactor State Pattern

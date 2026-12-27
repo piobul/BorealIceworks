@@ -97,8 +97,17 @@ class ScramEmergencyState #D5F5E3 {
   + GetStateName() : string
 }
 
+class ModeratorProperties <<record>> {
+  + LightWaterEfficiency : double
+  + HeavyWaterEfficiency : double
+  + GraphiteEfficiency : double
+  + GetEfficiencies() : IReadOnlyDictionary<ModeratorType, double>
+}
+
 class Moderator {
   - type : ModeratorType
+  - efficiency : double
+  + Type : ModeratorType
   + Moderate(neutronFlux: double) : double
 }
 
@@ -158,6 +167,7 @@ class FuelRod {
 
 class ControlRod {
   - insertionRatio : double
+  + InsertionRatio : double
   + Insert(levelRatio: double) : void
 }
 
@@ -183,6 +193,7 @@ ScramEmergencyState .up.|> IReactorState
 ReactorPlant *-- "1" Reactor
 Reactor *-left- "1" Moderator
 Moderator --> ModeratorType
+ModeratorProperties --> ModeratorType
 Reactor *-down- "1" IReactorState
 Reactor *-down- "1" ReactorCore
 ReactorCore *-down- "1..*" ControlRod

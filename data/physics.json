@@ -18,5 +18,10 @@
         "specificPowerMwPerKg": 4.0,
         "wasteActivityBqPerKg": 3.0e13,
         "wasteHalfLifeSeconds": 1.5e9
+    },
+    "moderator": {
+        "lightWaterEfficiency": 1.0,
+        "heavyWaterEfficiency": 0.95,
+        "graphiteEfficiency": 0.9
     }
 }

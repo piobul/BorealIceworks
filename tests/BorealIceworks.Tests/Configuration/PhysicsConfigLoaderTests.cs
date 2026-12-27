@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using BorealIceworks.Core.Configuration;
 using BorealIceworks.Core.Fuels;
+using BorealIceworks.Core.Reactors;
 using Xunit;
 
 namespace BorealIceworks.Tests.Configuration;
@@ -29,6 +30,11 @@ public sealed class PhysicsConfigLoaderTests
                 "specificPowerMwPerKg": 4.5,
                 "wasteActivityBqPerKg": 3.4e13,
                 "wasteHalfLifeSeconds": 1.8e9
+            },
+            "moderator": {
+                "lightWaterEfficiency": 0.98,
+                "heavyWaterEfficiency": 0.92,
+                "graphiteEfficiency": 0.85
             }
         }
         """;
@@ -40,6 +46,7 @@ public sealed class PhysicsConfigLoaderTests
         const string json = ValidJson;
         var expectedUranium = new FuelProperties(3.5, 1.2e13, 9.0e8);
         var expectedMox = new FuelProperties(4.5, 3.4e13, 1.8e9);
+        var expectedModerator = new ModeratorProperties(0.98, 0.92, 0.85);
 
         // Act
         PhysicsConfig config = PhysicsConfigLoader.Parse(json);
@@ -57,6 +64,7 @@ public sealed class PhysicsConfigLoaderTests
         Assert.Equal(45.0, config.MeltdownDurationSeconds);
         Assert.Equal(expectedUranium, config.UraniumFuel);
         Assert.Equal(expectedMox, config.MoxFuel);
+        Assert.Equal(expectedModerator, config.Moderator);
     }
 
     [Theory]
@@ -72,6 +80,7 @@ public sealed class PhysicsConfigLoaderTests
     [InlineData("meltdownDurationSeconds")]
     [InlineData("uraniumFuel")]
     [InlineData("moxFuel")]
+    [InlineData("moderator")]
     public void Parse_MissingField_ThrowsWithFieldName(string missingField)
     {
         // Arrange
@@ -122,6 +131,7 @@ public sealed class PhysicsConfigLoaderTests
     [InlineData("maxStepsPerUpdate")]
     [InlineData("uraniumFuel")]
     [InlineData("moxFuel")]
+    [InlineData("moderator")]
     public void Parse_NullField_ThrowsConfigurationException(string nullField)
     {
         // Arrange
@@ -194,6 +204,49 @@ public sealed class PhysicsConfigLoaderTests
         // Assert
         Assert.Contains(expectedPath, exception.Message, StringComparison.Ordinal);
         Assert.IsType<ArgumentOutOfRangeException>(exception.InnerException);
+    }
+
+    [Theory]
+    [InlineData("lightWaterEfficiency", null, false)]
+    [InlineData("heavyWaterEfficiency", null, false)]
+    [InlineData("graphiteEfficiency", null, false)]
+    [InlineData("lightWaterEfficiency", "null", false)]
+    [InlineData("heavyWaterEfficiency", "\"high\"", false)]
+    [InlineData("lightWaterEfficiency", "0.0", true)]
+    [InlineData("heavyWaterEfficiency", "-0.1", true)]
+    [InlineData("graphiteEfficiency", "1.01", true)]
+    public void Parse_InvalidModeratorField_ThrowsWithFieldPath(
+        string fieldName,
+        string? rawJsonValue,
+        bool expectOutOfRangeInner)
+    {
+        // Arrange
+        JsonObject root = JsonNode.Parse(ValidJson)!.AsObject();
+        JsonObject moderatorObject = root["moderator"]!.AsObject();
+        if (rawJsonValue is null)
+        {
+            if (!moderatorObject.Remove(fieldName))
+            {
+                throw new InvalidOperationException($"Test setup failed: field 'moderator.{fieldName}' was not present.");
+            }
+        }
+        else
+        {
+            moderatorObject[fieldName] = JsonNode.Parse(rawJsonValue);
+        }
+
+        string json = root.ToJsonString();
+        string expectedPath = $"moderator.{fieldName}";
+
+        // Act
+        var exception = Assert.Throws<ConfigurationException>(() => PhysicsConfigLoader.Parse(json));
+
+        // Assert
+        Assert.Contains(expectedPath, exception.Message, StringComparison.Ordinal);
+        if (expectOutOfRangeInner)
+        {
+            Assert.IsType<ArgumentOutOfRangeException>(exception.InnerException);
+        }
     }
 
     [Theory]

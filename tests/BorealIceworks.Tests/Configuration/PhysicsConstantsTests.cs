@@ -26,6 +26,9 @@ public sealed class PhysicsConstantsTests
             PhysicsConstants.MoxSpecificPowerMwPerKg,
             PhysicsConstants.MoxWasteActivityBqPerKg,
             PhysicsConstants.MoxWasteHalfLifeSeconds,
+            PhysicsConstants.ModeratorLightWaterEfficiency,
+            PhysicsConstants.ModeratorHeavyWaterEfficiency,
+            PhysicsConstants.ModeratorGraphiteEfficiency,
         ];
 
         // Act & Assert

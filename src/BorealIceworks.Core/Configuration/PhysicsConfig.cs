@@ -1,9 +1,10 @@
 using BorealIceworks.Core.Fuels;
+using BorealIceworks.Core.Reactors;
 
 namespace BorealIceworks.Core.Configuration;
 
 /// <summary>
-/// Immutable, validated physics and simulation configuration loaded from <c>data/physics.json</c> (D7, D8, D20, D21).
+/// Immutable, validated physics and simulation configuration loaded from <c>data/physics.json</c> (D7, D8, D20, D21, D22).
 /// </summary>
 public sealed record PhysicsConfig
 {
@@ -22,6 +23,7 @@ public sealed record PhysicsConfig
     /// <param name="meltdownDurationSeconds">The duration in simulation seconds above meltdown temperature before meltdown occurs (D8).</param>
     /// <param name="uraniumFuel">The physical properties for uranium fuel (D11, D21).</param>
     /// <param name="moxFuel">The physical properties for MOX fuel (D11, D21).</param>
+    /// <param name="moderator">The neutron moderation efficiencies by moderator type (D22).</param>
     /// <exception cref="ArgumentOutOfRangeException">
     /// Thrown when any floating-point value is <see cref="double.NaN"/> or infinite;
     /// when <paramref name="fixedStepSeconds"/>, <paramref name="gameSecondsPerRealSecond"/>, or <paramref name="meltdownDurationSeconds"/> is less than or equal to zero;
@@ -29,7 +31,7 @@ public sealed record PhysicsConfig
     /// or when <paramref name="shutdownPowerThresholdMw"/> is negative.
     /// </exception>
     /// <exception cref="ArgumentNullException">
-    /// Thrown when <paramref name="uraniumFuel"/> or <paramref name="moxFuel"/> is <see langword="null"/>.
+    /// Thrown when <paramref name="uraniumFuel"/>, <paramref name="moxFuel"/>, or <paramref name="moderator"/> is <see langword="null"/>.
     /// </exception>
     /// <exception cref="ArgumentException">
     /// Thrown when <paramref name="startupPowerThresholdMw"/> is not greater than <paramref name="shutdownPowerThresholdMw"/> (D20),
@@ -47,7 +49,8 @@ public sealed record PhysicsConfig
         double meltdownTemperatureC,
         double meltdownDurationSeconds,
         FuelProperties uraniumFuel,
-        FuelProperties moxFuel)
+        FuelProperties moxFuel,
+        ModeratorProperties moderator)
     {
         ThrowIfNotFinite(fixedStepSeconds, nameof(fixedStepSeconds));
         ThrowIfNotFinite(gameSecondsPerRealSecond, nameof(gameSecondsPerRealSecond));
@@ -82,6 +85,7 @@ public sealed record PhysicsConfig
 
         ArgumentNullException.ThrowIfNull(uraniumFuel);
         ArgumentNullException.ThrowIfNull(moxFuel);
+        ArgumentNullException.ThrowIfNull(moderator);
 
         FixedStepSeconds = fixedStepSeconds;
         MaxStepsPerUpdate = maxStepsPerUpdate;
@@ -95,6 +99,7 @@ public sealed record PhysicsConfig
         MeltdownDurationSeconds = meltdownDurationSeconds;
         UraniumFuel = uraniumFuel;
         MoxFuel = moxFuel;
+        Moderator = moderator;
     }
 
     /// <summary>
@@ -118,7 +123,11 @@ public sealed record PhysicsConfig
         new FuelProperties(
             PhysicsConstants.MoxSpecificPowerMwPerKg,
             PhysicsConstants.MoxWasteActivityBqPerKg,
-            PhysicsConstants.MoxWasteHalfLifeSeconds));
+            PhysicsConstants.MoxWasteHalfLifeSeconds),
+        new ModeratorProperties(
+            PhysicsConstants.ModeratorLightWaterEfficiency,
+            PhysicsConstants.ModeratorHeavyWaterEfficiency,
+            PhysicsConstants.ModeratorGraphiteEfficiency));
 
     /// <summary>
     /// Gets the fixed simulation step duration in simulation seconds (D1).
@@ -179,6 +188,11 @@ public sealed record PhysicsConfig
     /// Gets the physical properties for MOX fuel (D11, D21).
     /// </summary>
     public FuelProperties MoxFuel { get; }
+
+    /// <summary>
+    /// Gets the neutron moderation efficiencies by moderator type (D22).
+    /// </summary>
+    public ModeratorProperties Moderator { get; }
 
     private static void ThrowIfNotFinite(double value, string paramName)
     {

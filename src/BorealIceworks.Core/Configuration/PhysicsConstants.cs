@@ -84,4 +84,19 @@ public static class PhysicsConstants
     /// Default radioactive half-life of spent MOX fuel waste, in simulation seconds (D21).
     /// </summary>
     public const double MoxWasteHalfLifeSeconds = 1.5e9;
+
+    /// <summary>
+    /// Default neutron moderation efficiency for light water moderators in the interval (0, 1] (D22).
+    /// </summary>
+    public const double ModeratorLightWaterEfficiency = 1.0;
+
+    /// <summary>
+    /// Default neutron moderation efficiency for heavy water moderators in the interval (0, 1] (D22).
+    /// </summary>
+    public const double ModeratorHeavyWaterEfficiency = 0.95;
+
+    /// <summary>
+    /// Default neutron moderation efficiency for graphite moderators in the interval (0, 1] (D22).
+    /// </summary>
+    public const double ModeratorGraphiteEfficiency = 0.9;
 }

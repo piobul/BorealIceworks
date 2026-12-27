@@ -69,10 +69,37 @@ public sealed class PhysicsConfigTests
             baseline.MeltdownTemperatureC,
             baseline.MeltdownDurationSeconds,
             paramName == "uraniumFuel" ? null! : baseline.UraniumFuel,
-            paramName == "moxFuel" ? null! : baseline.MoxFuel));
+            paramName == "moxFuel" ? null! : baseline.MoxFuel,
+            baseline.Moderator));
 
         // Assert
         Assert.Equal(paramName, exception.ParamName);
+    }
+
+    [Fact]
+    public void Constructor_NullModeratorProperties_ThrowsArgumentNullException()
+    {
+        // Arrange
+        PhysicsConfig baseline = PhysicsConfig.Default;
+
+        // Act
+        var exception = Assert.Throws<ArgumentNullException>(() => new PhysicsConfig(
+            baseline.FixedStepSeconds,
+            baseline.MaxStepsPerUpdate,
+            baseline.GameSecondsPerRealSecond,
+            baseline.ScramRecoveryTemperatureC,
+            baseline.StartupPowerThresholdMw,
+            baseline.ShutdownPowerThresholdMw,
+            baseline.OverheatClearTemperatureC,
+            baseline.FrozenThawTemperatureC,
+            baseline.MeltdownTemperatureC,
+            baseline.MeltdownDurationSeconds,
+            baseline.UraniumFuel,
+            baseline.MoxFuel,
+            null!));
+
+        // Assert
+        Assert.Equal("moderator", exception.ParamName);
     }
 
     private static PhysicsConfig CreateWithDoubleOverride(PhysicsConfig baseline, string paramName, double value) =>
@@ -88,5 +115,6 @@ public sealed class PhysicsConfigTests
             paramName == "meltdownTemperatureC" ? value : baseline.MeltdownTemperatureC,
             paramName == "meltdownDurationSeconds" ? value : baseline.MeltdownDurationSeconds,
             baseline.UraniumFuel,
-            baseline.MoxFuel);
+            baseline.MoxFuel,
+            baseline.Moderator);
 }

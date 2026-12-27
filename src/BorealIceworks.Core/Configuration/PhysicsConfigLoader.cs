@@ -1,10 +1,11 @@
 using System.Text.Json;
 using BorealIceworks.Core.Fuels;
+using BorealIceworks.Core.Reactors;
 
 namespace BorealIceworks.Core.Configuration;
 
 /// <summary>
-/// Parses and loads <see cref="PhysicsConfig"/> instances from camelCase JSON using <see cref="System.Text.Json"/> (D7, D21).
+/// Parses and loads <see cref="PhysicsConfig"/> instances from camelCase JSON using <see cref="System.Text.Json"/> (D7, D21, D22).
 /// </summary>
 public static class PhysicsConfigLoader
 {
@@ -44,6 +45,7 @@ public static class PhysicsConfigLoader
         double meltdownDurationSeconds = GetRequiredDouble(root, "meltdownDurationSeconds");
         FuelProperties uraniumFuel = GetRequiredFuelProperties(root, "uraniumFuel");
         FuelProperties moxFuel = GetRequiredFuelProperties(root, "moxFuel");
+        ModeratorProperties moderator = GetRequiredModeratorProperties(root, "moderator");
 
         try
         {
@@ -59,7 +61,8 @@ public static class PhysicsConfigLoader
                 meltdownTemperatureC,
                 meltdownDurationSeconds,
                 uraniumFuel,
-                moxFuel);
+                moxFuel,
+                moderator);
         }
         catch (ArgumentException ex)
         {
@@ -134,6 +137,38 @@ public static class PhysicsConfigLoader
         try
         {
             return new FuelProperties(specificPowerMwPerKg, wasteActivityBqPerKg, wasteHalfLifeSeconds);
+        }
+        catch (ArgumentException ex)
+        {
+            string fieldPath = string.IsNullOrEmpty(ex.ParamName) ? objectName : $"{objectName}.{ex.ParamName}";
+            throw new ConfigurationException($"Invalid physics configuration field '{fieldPath}': {ex.Message}", ex);
+        }
+    }
+
+    private static ModeratorProperties GetRequiredModeratorProperties(JsonElement root, string objectName)
+    {
+        if (!root.TryGetProperty(objectName, out JsonElement element))
+        {
+            throw new ConfigurationException($"Missing required configuration field '{objectName}'.");
+        }
+
+        if (element.ValueKind == JsonValueKind.Null)
+        {
+            throw new ConfigurationException($"Configuration field '{objectName}' must not be null.");
+        }
+
+        if (element.ValueKind != JsonValueKind.Object)
+        {
+            throw new ConfigurationException($"Configuration field '{objectName}' must be an object.");
+        }
+
+        double lightWaterEfficiency = GetRequiredDouble(element, "lightWaterEfficiency", objectName);
+        double heavyWaterEfficiency = GetRequiredDouble(element, "heavyWaterEfficiency", objectName);
+        double graphiteEfficiency = GetRequiredDouble(element, "graphiteEfficiency", objectName);
+
+        try
+        {
+            return new ModeratorProperties(lightWaterEfficiency, heavyWaterEfficiency, graphiteEfficiency);
         }
         catch (ArgumentException ex)
         {
