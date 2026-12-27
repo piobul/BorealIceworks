@@ -1,0 +1,12 @@
+{
+    "fixedStepSeconds": 1.0,
+    "maxStepsPerUpdate": 20,
+    "gameSecondsPerRealSecond": 60.0,
+    "scramRecoveryTemperatureC": 100.0,
+    "startupPowerThresholdMw": 5.0,
+    "shutdownPowerThresholdMw": 1.0,
+    "overheatClearTemperatureC": 350.0,
+    "frozenThawTemperatureC": 5.0,
+    "meltdownTemperatureC": 800.0,
+    "meltdownDurationSeconds": 60.0
+}
