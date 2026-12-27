@@ -1,0 +1,161 @@
+namespace BorealIceworks.Core.Configuration;
+
+/// <summary>
+/// Immutable, validated physics and simulation configuration loaded from <c>data/physics.json</c> (D7, D8, D20).
+/// </summary>
+public sealed record PhysicsConfig
+{
+    /// <summary>
+    /// Initializes a new validated instance of the <see cref="PhysicsConfig"/> record.
+    /// </summary>
+    /// <param name="fixedStepSeconds">The fixed simulation step duration in simulation seconds (D1).</param>
+    /// <param name="maxStepsPerUpdate">The maximum number of fixed simulation steps executed per update tick.</param>
+    /// <param name="gameSecondsPerRealSecond">The ratio of in-game seconds elapsed per real second.</param>
+    /// <param name="scramRecoveryTemperatureC">The core temperature threshold in degrees Celsius required to recover from SCRAM.</param>
+    /// <param name="startupPowerThresholdMw">The thermal power threshold in megawatts required for startup (D20).</param>
+    /// <param name="shutdownPowerThresholdMw">The thermal power threshold in megawatts triggering shutdown (D20).</param>
+    /// <param name="overheatClearTemperatureC">The core temperature threshold in degrees Celsius below which an overheat condition clears.</param>
+    /// <param name="frozenThawTemperatureC">The secondary loop temperature threshold in degrees Celsius above which a frozen loop thaws (D20).</param>
+    /// <param name="meltdownTemperatureC">The core temperature threshold in degrees Celsius initiating meltdown progression.</param>
+    /// <param name="meltdownDurationSeconds">The duration in simulation seconds above meltdown temperature before meltdown occurs (D8).</param>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// Thrown when any floating-point value is <see cref="double.NaN"/> or infinite;
+    /// when <paramref name="fixedStepSeconds"/>, <paramref name="gameSecondsPerRealSecond"/>, or <paramref name="meltdownDurationSeconds"/> is less than or equal to zero;
+    /// when <paramref name="maxStepsPerUpdate"/> is less than 1;
+    /// or when <paramref name="shutdownPowerThresholdMw"/> is negative.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// Thrown when <paramref name="startupPowerThresholdMw"/> is not greater than <paramref name="shutdownPowerThresholdMw"/> (D20),
+    /// or when temperatures do not satisfy <paramref name="scramRecoveryTemperatureC"/> &lt; <paramref name="overheatClearTemperatureC"/> &lt; <paramref name="meltdownTemperatureC"/>.
+    /// </exception>
+    public PhysicsConfig(
+        double fixedStepSeconds,
+        int maxStepsPerUpdate,
+        double gameSecondsPerRealSecond,
+        double scramRecoveryTemperatureC,
+        double startupPowerThresholdMw,
+        double shutdownPowerThresholdMw,
+        double overheatClearTemperatureC,
+        double frozenThawTemperatureC,
+        double meltdownTemperatureC,
+        double meltdownDurationSeconds)
+    {
+        ThrowIfNotFinite(fixedStepSeconds, nameof(fixedStepSeconds));
+        ThrowIfNotFinite(gameSecondsPerRealSecond, nameof(gameSecondsPerRealSecond));
+        ThrowIfNotFinite(scramRecoveryTemperatureC, nameof(scramRecoveryTemperatureC));
+        ThrowIfNotFinite(startupPowerThresholdMw, nameof(startupPowerThresholdMw));
+        ThrowIfNotFinite(shutdownPowerThresholdMw, nameof(shutdownPowerThresholdMw));
+        ThrowIfNotFinite(overheatClearTemperatureC, nameof(overheatClearTemperatureC));
+        ThrowIfNotFinite(frozenThawTemperatureC, nameof(frozenThawTemperatureC));
+        ThrowIfNotFinite(meltdownTemperatureC, nameof(meltdownTemperatureC));
+        ThrowIfNotFinite(meltdownDurationSeconds, nameof(meltdownDurationSeconds));
+
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(fixedStepSeconds);
+        ArgumentOutOfRangeException.ThrowIfLessThan(maxStepsPerUpdate, 1);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(gameSecondsPerRealSecond);
+        ArgumentOutOfRangeException.ThrowIfNegative(shutdownPowerThresholdMw);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(meltdownDurationSeconds);
+
+        if (startupPowerThresholdMw <= shutdownPowerThresholdMw)
+        {
+            throw new ArgumentException(
+                "StartupPowerThresholdMw must be greater than ShutdownPowerThresholdMw (D20).",
+                nameof(startupPowerThresholdMw));
+        }
+
+        if (scramRecoveryTemperatureC >= overheatClearTemperatureC ||
+            overheatClearTemperatureC >= meltdownTemperatureC)
+        {
+            throw new ArgumentException(
+                "Temperature thresholds must satisfy ScramRecoveryTemperatureC < OverheatClearTemperatureC < MeltdownTemperatureC.",
+                nameof(scramRecoveryTemperatureC));
+        }
+
+        FixedStepSeconds = fixedStepSeconds;
+        MaxStepsPerUpdate = maxStepsPerUpdate;
+        GameSecondsPerRealSecond = gameSecondsPerRealSecond;
+        ScramRecoveryTemperatureC = scramRecoveryTemperatureC;
+        StartupPowerThresholdMw = startupPowerThresholdMw;
+        ShutdownPowerThresholdMw = shutdownPowerThresholdMw;
+        OverheatClearTemperatureC = overheatClearTemperatureC;
+        FrozenThawTemperatureC = frozenThawTemperatureC;
+        MeltdownTemperatureC = meltdownTemperatureC;
+        MeltdownDurationSeconds = meltdownDurationSeconds;
+    }
+
+    /// <summary>
+    /// Gets the default configuration built from <see cref="PhysicsConstants"/>.
+    /// </summary>
+    public static PhysicsConfig Default { get; } = new(
+        PhysicsConstants.FixedStepSeconds,
+        PhysicsConstants.MaxStepsPerUpdate,
+        PhysicsConstants.GameSecondsPerRealSecond,
+        PhysicsConstants.ScramRecoveryTemperatureC,
+        PhysicsConstants.StartupPowerThresholdMw,
+        PhysicsConstants.ShutdownPowerThresholdMw,
+        PhysicsConstants.OverheatClearTemperatureC,
+        PhysicsConstants.FrozenThawTemperatureC,
+        PhysicsConstants.MeltdownTemperatureC,
+        PhysicsConstants.MeltdownDurationSeconds);
+
+    /// <summary>
+    /// Gets the fixed simulation step duration in simulation seconds (D1).
+    /// </summary>
+    public double FixedStepSeconds { get; }
+
+    /// <summary>
+    /// Gets the maximum number of fixed simulation steps executed per update tick.
+    /// </summary>
+    public int MaxStepsPerUpdate { get; }
+
+    /// <summary>
+    /// Gets the ratio of in-game seconds elapsed per real second.
+    /// </summary>
+    public double GameSecondsPerRealSecond { get; }
+
+    /// <summary>
+    /// Gets the core temperature threshold in degrees Celsius required to recover from SCRAM.
+    /// </summary>
+    public double ScramRecoveryTemperatureC { get; }
+
+    /// <summary>
+    /// Gets the thermal power threshold in megawatts required for startup (D20).
+    /// </summary>
+    public double StartupPowerThresholdMw { get; }
+
+    /// <summary>
+    /// Gets the thermal power threshold in megawatts triggering shutdown (D20).
+    /// </summary>
+    public double ShutdownPowerThresholdMw { get; }
+
+    /// <summary>
+    /// Gets the core temperature threshold in degrees Celsius below which an overheat condition clears.
+    /// </summary>
+    public double OverheatClearTemperatureC { get; }
+
+    /// <summary>
+    /// Gets the secondary loop temperature threshold in degrees Celsius above which a frozen loop thaws (D20).
+    /// </summary>
+    public double FrozenThawTemperatureC { get; }
+
+    /// <summary>
+    /// Gets the core temperature threshold in degrees Celsius initiating meltdown progression.
+    /// </summary>
+    public double MeltdownTemperatureC { get; }
+
+    /// <summary>
+    /// Gets the duration in simulation seconds above meltdown temperature before meltdown occurs (D8).
+    /// </summary>
+    public double MeltdownDurationSeconds { get; }
+
+    private static void ThrowIfNotFinite(double value, string paramName)
+    {
+        if (!double.IsFinite(value))
+        {
+            throw new ArgumentOutOfRangeException(
+                paramName,
+                value,
+                $"{paramName} must be a finite number.");
+        }
+    }
+}

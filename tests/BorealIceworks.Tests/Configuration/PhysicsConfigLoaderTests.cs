@@ -1,0 +1,197 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using BorealIceworks.Core.Configuration;
+using Xunit;
+
+namespace BorealIceworks.Tests.Configuration;
+
+public sealed class PhysicsConfigLoaderTests
+{
+    private const string ValidJson = """
+        {
+            "fixedStepSeconds": 0.5,
+            "maxStepsPerUpdate": 30,
+            "gameSecondsPerRealSecond": 120.0,
+            "scramRecoveryTemperatureC": 90.0,
+            "startupPowerThresholdMw": 8.0,
+            "shutdownPowerThresholdMw": 2.5,
+            "overheatClearTemperatureC": 320.0,
+            "frozenThawTemperatureC": 3.0,
+            "meltdownTemperatureC": 750.0,
+            "meltdownDurationSeconds": 45.0
+        }
+        """;
+
+    [Fact]
+    public void Parse_ValidJson_ReturnsAllValues()
+    {
+        // Arrange
+        const string json = ValidJson;
+
+        // Act
+        PhysicsConfig config = PhysicsConfigLoader.Parse(json);
+
+        // Assert
+        Assert.Equal(0.5, config.FixedStepSeconds);
+        Assert.Equal(30, config.MaxStepsPerUpdate);
+        Assert.Equal(120.0, config.GameSecondsPerRealSecond);
+        Assert.Equal(90.0, config.ScramRecoveryTemperatureC);
+        Assert.Equal(8.0, config.StartupPowerThresholdMw);
+        Assert.Equal(2.5, config.ShutdownPowerThresholdMw);
+        Assert.Equal(320.0, config.OverheatClearTemperatureC);
+        Assert.Equal(3.0, config.FrozenThawTemperatureC);
+        Assert.Equal(750.0, config.MeltdownTemperatureC);
+        Assert.Equal(45.0, config.MeltdownDurationSeconds);
+    }
+
+    [Theory]
+    [InlineData("fixedStepSeconds")]
+    [InlineData("maxStepsPerUpdate")]
+    [InlineData("gameSecondsPerRealSecond")]
+    [InlineData("scramRecoveryTemperatureC")]
+    [InlineData("startupPowerThresholdMw")]
+    [InlineData("shutdownPowerThresholdMw")]
+    [InlineData("overheatClearTemperatureC")]
+    [InlineData("frozenThawTemperatureC")]
+    [InlineData("meltdownTemperatureC")]
+    [InlineData("meltdownDurationSeconds")]
+    public void Parse_MissingField_ThrowsWithFieldName(string missingField)
+    {
+        // Arrange
+        JsonObject root = JsonNode.Parse(ValidJson)!.AsObject();
+        if (!root.Remove(missingField))
+        {
+            throw new InvalidOperationException($"Test setup failed: field '{missingField}' was not present.");
+        }
+
+        string json = root.ToJsonString();
+
+        // Act
+        var exception = Assert.Throws<ConfigurationException>(() => PhysicsConfigLoader.Parse(json));
+
+        // Assert
+        Assert.Contains(missingField, exception.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("frozenThawTemperatureC")]
+    [InlineData("maxStepsPerUpdate")]
+    public void Parse_NullField_ThrowsConfigurationException(string nullField)
+    {
+        // Arrange
+        JsonObject root = JsonNode.Parse(ValidJson)!.AsObject();
+        root[nullField] = null;
+        string json = root.ToJsonString();
+
+        // Act
+        var exception = Assert.Throws<ConfigurationException>(() => PhysicsConfigLoader.Parse(json));
+
+        // Assert
+        Assert.Contains(nullField, exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Parse_MalformedJson_ThrowsConfigurationException()
+    {
+        // Arrange
+        const string malformedJson = "{ \"fixedStepSeconds\": 1.0, ";
+
+        // Act
+        var exception = Assert.Throws<ConfigurationException>(() => PhysicsConfigLoader.Parse(malformedJson));
+
+        // Assert
+        Assert.IsAssignableFrom<JsonException>(exception.InnerException);
+    }
+
+    [Theory]
+    [InlineData("fixedStepSeconds", "0.0")]
+    [InlineData("fixedStepSeconds", "-1.0")]
+    [InlineData("maxStepsPerUpdate", "0")]
+    [InlineData("maxStepsPerUpdate", "-5")]
+    [InlineData("gameSecondsPerRealSecond", "0.0")]
+    [InlineData("gameSecondsPerRealSecond", "-60.0")]
+    [InlineData("shutdownPowerThresholdMw", "-0.1")]
+    [InlineData("meltdownDurationSeconds", "0.0")]
+    [InlineData("meltdownDurationSeconds", "-10.0")]
+    public void Parse_OutOfRangeValue_ThrowsConfigurationException(string fieldName, string rawJsonValue)
+    {
+        // Arrange
+        JsonObject root = JsonNode.Parse(ValidJson)!.AsObject();
+        root[fieldName] = JsonNode.Parse(rawJsonValue);
+        string json = root.ToJsonString();
+
+        // Act
+        var exception = Assert.Throws<ConfigurationException>(() => PhysicsConfigLoader.Parse(json));
+
+        // Assert
+        Assert.IsType<ArgumentOutOfRangeException>(exception.InnerException);
+    }
+
+    [Theory]
+    [InlineData(5.0, 5.0)]
+    [InlineData(4.0, 5.0)]
+    public void Parse_StartupNotAboveShutdown_ThrowsConfigurationException(double startupMw, double shutdownMw)
+    {
+        // Arrange
+        JsonObject root = JsonNode.Parse(ValidJson)!.AsObject();
+        root["startupPowerThresholdMw"] = startupMw;
+        root["shutdownPowerThresholdMw"] = shutdownMw;
+        string json = root.ToJsonString();
+
+        // Act
+        var exception = Assert.Throws<ConfigurationException>(() => PhysicsConfigLoader.Parse(json));
+
+        // Assert
+        Assert.IsType<ArgumentException>(exception.InnerException);
+    }
+
+    [Theory]
+    [InlineData(350.0, 350.0, 800.0)]
+    [InlineData(400.0, 350.0, 800.0)]
+    [InlineData(100.0, 800.0, 800.0)]
+    [InlineData(100.0, 900.0, 800.0)]
+    public void Parse_UnorderedTemperatures_ThrowsConfigurationException(
+        double scramRecoveryC,
+        double overheatClearC,
+        double meltdownC)
+    {
+        // Arrange
+        JsonObject root = JsonNode.Parse(ValidJson)!.AsObject();
+        root["scramRecoveryTemperatureC"] = scramRecoveryC;
+        root["overheatClearTemperatureC"] = overheatClearC;
+        root["meltdownTemperatureC"] = meltdownC;
+        string json = root.ToJsonString();
+
+        // Act
+        var exception = Assert.Throws<ConfigurationException>(() => PhysicsConfigLoader.Parse(json));
+
+        // Assert
+        Assert.IsType<ArgumentException>(exception.InnerException);
+    }
+
+    [Fact]
+    public void Load_MissingFile_ThrowsConfigurationException()
+    {
+        // Arrange
+        string missingPath = Path.Combine(Path.GetTempPath(), $"boreal-missing-{Guid.NewGuid():N}.json");
+
+        // Act
+        var exception = Assert.Throws<ConfigurationException>(() => PhysicsConfigLoader.Load(missingPath));
+
+        // Assert
+        Assert.IsType<FileNotFoundException>(exception.InnerException);
+    }
+
+    [Fact]
+    public void Load_RepositoryPhysicsJson_EqualsDefault()
+    {
+        // Arrange
+        string path = Path.Combine(AppContext.BaseDirectory, "data", "physics.json");
+
+        // Act
+        PhysicsConfig actual = PhysicsConfigLoader.Load(path);
+
+        // Assert
+        Assert.Equal(PhysicsConfig.Default, actual);
+    }
+}
