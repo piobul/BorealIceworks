@@ -71,6 +71,7 @@ package "BorealIceworks.Core (Facade & Root)" #EAF2F8 {
     + XenonRatio : double
     + WasteAmountKg : double
     + ReactorStateName : string
+    + ScramQueued : bool
     + HullIntegrityRatio : double
     + PowerAllocation : PowerDistribution
     + CurrentSpeedMs : double
@@ -154,8 +155,6 @@ package "BorealIceworks.Core (Facade & Root)" #EAF2F8 {
     - gridHeight : int
     - sectors : IIceSectorData[,]
     - realSectors : RealIceSector[,]
-    - stations : List<PolarStation>
-    + GetStations() : IReadOnlyList<PolarStation>
     + GetSectorAt(col: int, row: int) : IIceSectorData
     ~ GetRealSectorAt(col: int, row: int) : RealIceSector
   }
@@ -252,11 +251,14 @@ note right of SimulationFacade
   Overflow warning is logged once per episode (D4).
   savegame.json stores schemaVersion = 1, seed,
   drawCount, accumulatorSeconds, sim time,
-  currentState, pendingState, committed & pending commands.
+  currentState, pendingState (no command lists;
+  pending commands are not persisted, and SaveGame is
+  rejected with a clear error when committed buffer is non-empty).
 end note
 
 note bottom of Company
   HiredCaptain / Company.captains are Phase 2 (D18).
   WeatherState.GetWakeRefreezeRate() is Phase 2 (D12).
+  PolarStation / station list belongs to Phase 2 (StationPowerSupplyContract).
 end note
 @enduml

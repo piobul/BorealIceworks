@@ -341,7 +341,7 @@ package "control (Observer Pattern)" {
     + Measure() : double
   }
 
-  ControlRoom --> "1" Reactor : requests SetState (pendingState)
+  ControlRoom -left-> "1" Reactor : requests SetState
   ControlRoom *-down- "1" AlarmSystem
   ControlRoom o-right- "1..*" Sensor
   AlarmSystem .right.|> ISensorObserver
@@ -375,6 +375,9 @@ note bottom of Reactor
   - ScramEmergency(4) -> ColdShutdown only (latched)
   SetState(target): deferred request (stage 3/6); applied at stage 0 of next step.
   TriggerScram(): immediate (stage 1), clears pendingState, Critical log.
+  ColdShutdownState does not accept OverheatingAlertState;
+  protection before startup is the operator SCRAM and a safe
+  value of StartupPowerThresholdMw (known, accepted limitation).
   ReactorPlant.Step uses previous-step end temperatures (one-step lag, explicit Euler).
 end note
 

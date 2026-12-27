@@ -198,6 +198,7 @@ package "Emergencies & Operator Commands (Command Pattern)" {
 
   class TriggerScramCommand {
     - reactor : Reactor
+    ~ TriggerScramCommand(reactor: Reactor)
     + Execute() : void
     + GetDescription() : string
   }
@@ -266,6 +267,10 @@ note bottom of CommandQueue
   EnqueueImmediate writes directly to committedCommands
   (used by SimulationFacade.TriggerScram() for TriggerScramCommand,
   never undoable, does not touch pendingCommands).
+  EnqueueImmediate ignores a TriggerScramCommand when an identical
+  SCRAM already waits in committedCommands (de-duplication, no log spam).
+  TriggerScramCommand constructor is internal (~); only
+  SimulationFacade.TriggerScram() creates it so the UI cannot plan or undo it.
   Commands execute only in Step stage 1 (DrainCommitted)
   and log to ISimulationEventLog (category Command).
 end note

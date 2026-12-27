@@ -31,7 +31,7 @@ All collections exposed outside domain classes use `IReadOnlyList<T>`.
 ### 2.3 Coherent SI-Based Units, Configuration & Save Versioning
 * All physical fields carry unit suffixes (`s`, `MW` [`MWt`/`MWe`], `°C`, `m`, `kg`, `MJ`). Normalized ratios (`wear`, `integrity`, `precision`, `thermalInsulation`) use `0..1`; `radarPrecision` is expressed in **meters (1-sigma)**.
 * External JSON files: `data/physics.json` (including D20 hysteresis thresholds: `ScramRecoveryTemperatureC`, `StartupPowerThresholdMw`, `ShutdownPowerThresholdMw`, `OverheatClearTemperatureC`, `FrozenThawTemperatureC`), `data/contracts.json`, `data/factions.json`, and `data/sectors.json`. C# `PhysicsConstants` provides defaults/fallbacks only.
-* `savegame.json` carries `schemaVersion` (`int`, starting at `1`), `seed`, `drawCount`, `accumulatorSeconds`, simulation time, `currentState` name, `pendingState` name, committed-command buffer, and pending commands.
+* `savegame.json` carries `schemaVersion` (`int`, starting at `1`), `seed`, `drawCount`, `accumulatorSeconds`, simulation time, `currentState` name, and `pendingState` name. It stores no command lists; pending (planned) commands are not persisted, and `SaveGame` is rejected with a clear error when the committed-command buffer is not empty.
 
 ---
 

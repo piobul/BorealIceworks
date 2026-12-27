@@ -66,7 +66,7 @@ BorealIceworks/
 ## Getting Started
 
 ### Prerequisites
-* **.NET SDK 8.0** or later
+* **.NET SDK 11.0** or later
 
 ### Build & Run
 ```bash

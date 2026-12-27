@@ -1,0 +1,4 @@
+* text=auto
+*.puml text eol=lf
+*.md text eol=lf
+*.cs text eol=lf

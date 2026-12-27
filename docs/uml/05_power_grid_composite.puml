@@ -69,12 +69,14 @@ package "Power Grid (Composite Pattern)" #FEF9E7 {
 
 package "Connected Subsystems (from 02_reactor_and_state.puml)" #EAF2F8 {
   class Generator {
+    - turbine : Turbine
     + GenerateElectricityMw() : double
   }
 
   class SecondaryLoop {
     - steamTemperatureC : double
     - isFrozen : bool
+    + GetSteamMassKg() : double
   }
 }
 
