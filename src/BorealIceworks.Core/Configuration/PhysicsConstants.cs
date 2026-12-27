@@ -6,7 +6,7 @@ namespace BorealIceworks.Core.Configuration;
 public static class PhysicsConstants
 {
     /// <summary>
-    /// Default fixed simulation step duration in real seconds.
+    /// Default fixed simulation step duration in simulation seconds (D1).
     /// </summary>
     public const double FixedStepSeconds = 1.0;
 
@@ -26,12 +26,12 @@ public static class PhysicsConstants
     public const double ScramRecoveryTemperatureC = 100.0;
 
     /// <summary>
-    /// Default thermal/electrical power threshold in megawatts required for startup.
+    /// Default thermal power threshold in megawatts required for startup (D20).
     /// </summary>
     public const double StartupPowerThresholdMw = 5.0;
 
     /// <summary>
-    /// Default thermal/electrical power threshold in megawatts triggering shutdown.
+    /// Default thermal power threshold in megawatts triggering shutdown (D20).
     /// </summary>
     public const double ShutdownPowerThresholdMw = 1.0;
 
@@ -41,7 +41,7 @@ public static class PhysicsConstants
     public const double OverheatClearTemperatureC = 350.0;
 
     /// <summary>
-    /// Default temperature threshold in degrees Celsius above which a frozen component thaws.
+    /// Default secondary loop temperature threshold in degrees Celsius above which a frozen loop thaws (D20).
     /// </summary>
     public const double FrozenThawTemperatureC = 5.0;
 
@@ -51,7 +51,7 @@ public static class PhysicsConstants
     public const double MeltdownTemperatureC = 800.0;
 
     /// <summary>
-    /// Default duration in seconds at or above meltdown temperature before meltdown occurs.
+    /// Default duration in simulation seconds above meltdown temperature before meltdown occurs (D8).
     /// </summary>
     public const double MeltdownDurationSeconds = 60.0;
 }

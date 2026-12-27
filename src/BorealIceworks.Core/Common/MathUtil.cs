@@ -36,7 +36,7 @@ public static class MathUtil
 
         if (!IsFinite(max))
         {
-            throw new ArgumentOutOfRangeException(nameof(max), max, "Minimum bound must be a finite number.");
+            throw new ArgumentOutOfRangeException(nameof(max), max, "Maximum bound must be a finite number.");
         }
 
         if (min > max)
