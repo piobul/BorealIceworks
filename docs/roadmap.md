@@ -3,13 +3,13 @@
 Source of truth: real-time simulation with fixed timestep (D1). Paths are relative to `src/BorealIceworks.Core/` (tests in `tests/BorealIceworks.Tests/`).
 
 ## Phase 0 — Scaffold
-- [ ] **0.1 Repo cleanup & build props** — `Directory.Build.props`, `.gitignore`, remove `Class1.cs` / `UnitTest1.cs`, create folder layout — *Depends on:* none — *DoD:* `dotnet build BorealIceworks.slnx` and `dotnet test` pass on `net11.0` with `Nullable` and `ImplicitUsings` enabled.
-- [ ] **0.2 Data skeletons & math defaults** — `data/physics.json`, `data/contracts.json`, `data/factions.json`, `data/sectors.json`, `MathUtil.cs` (clamp, `IsFinite`), `PhysicsConstants.cs` — *Depends on:* 0.1 — *DoD:* xUnit tests verify `MathUtil` clamps min/max, rejects `NaN`/`Infinity`, and `PhysicsConstants` defaults are positive and finite.
+- [X] **0.1 Repo cleanup & build props** — `Directory.Build.props`, `.gitignore`, remove `Class1.cs` / `UnitTest1.cs`, create folder layout — *Depends on:* none — *DoD:* `dotnet build BorealIceworks.slnx` and `dotnet test` pass on `net11.0` with `Nullable` and `ImplicitUsings` enabled.
+- [X] **0.2 Data skeletons & math defaults** — `data/physics.json`, `data/contracts.json`, `data/factions.json`, `data/sectors.json`, `MathUtil.cs` (clamp, `IsFinite`), `PhysicsConstants.cs` — *Depends on:* 0.1 — *DoD:* xUnit tests verify `MathUtil` clamps min/max, rejects `NaN`/`Infinity`, and `PhysicsConstants` defaults are positive and finite.
 
 ## Phase 1 — Infrastructure
-- [ ] **1.1 Deterministic RNG** — `IRandomSource.cs`, `SeededRandomSource.cs` (with `DrawCount`) — *Depends on:* 0.2 — *DoD:* xUnit tests verify equal seeds produce identical sequences, `DrawCount` increments per draw, and `(seed, drawCount)` restoration reproduces subsequent values.
-- [ ] **1.2 Event log** — `SimulationEvent.cs`, `EventCategory`, `EventSeverity`, `ISimulationEventLog.cs` — *Depends on:* 0.2 — *DoD:* xUnit tests verify chronological ordering, empty-log reads, and rejection of null/invalid events.
-- [ ] **1.3 Physics config records** — immutable config records loaded from `data/physics.json` (including D20 hysteresis thresholds) — *Depends on:* 0.2 — *DoD:* xUnit tests verify valid deserialization and clear errors on missing required fields or out-of-range values.
+- [X] **1.1 Deterministic RNG** — `IRandomSource.cs`, `SeededRandomSource.cs` (with `DrawCount`) — *Depends on:* 0.2 — *DoD:* xUnit tests verify equal seeds produce identical sequences, `DrawCount` increments per draw, and `(seed, drawCount)` restoration reproduces subsequent values.
+- [X] **1.2 Event log** — `SimulationEvent.cs`, `EventCategory`, `EventSeverity`, `ISimulationEventLog.cs` — *Depends on:* 0.2 — *DoD:* xUnit tests verify chronological ordering, empty-log reads, and rejection of null/invalid events.
+- [X] **1.3 Physics config records** — immutable config records loaded from `data/physics.json` (including D20 hysteresis thresholds) — *Depends on:* 0.2 — *DoD:* xUnit tests verify valid deserialization and clear errors on missing required fields or out-of-range values.
 
 ## Phase 2 — Fuel and Core
 - [ ] **2.1 Fuel hierarchy** — `Fuel.cs`, `UraniumFuel.cs`, `MOXFuel.cs`, `RadioactiveWaste.cs` — *Depends on:* 1.3 — *DoD:* xUnit tests verify depletion bounds at zero mass, `UraniumFuel` vs. `MOXFuel` thermal/waste differences, and waste activity monotonicity over `elapsedSeconds`.

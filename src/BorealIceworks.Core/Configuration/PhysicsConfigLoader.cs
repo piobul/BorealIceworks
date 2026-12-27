@@ -1,0 +1,147 @@
+using System.Text.Json;
+
+namespace BorealIceworks.Core.Configuration;
+
+/// <summary>
+/// Parses and loads <see cref="PhysicsConfig"/> instances from camelCase JSON using <see cref="System.Text.Json"/> (D7).
+/// </summary>
+public static class PhysicsConfigLoader
+{
+    /// <summary>
+    /// Parses and validates a <see cref="PhysicsConfig"/> from a camelCase JSON string.
+    /// </summary>
+    /// <param name="json">The JSON content representing all required physics configuration fields.</param>
+    /// <returns>A validated <see cref="PhysicsConfig"/> instance.</returns>
+    /// <exception cref="ConfigurationException">
+    /// Thrown when <paramref name="json"/> is <see langword="null"/>, malformed, missing any required field,
+    /// contains a <see langword="null"/> or wrongly typed field, or violates <see cref="PhysicsConfig"/> invariants.
+    /// </exception>
+    public static PhysicsConfig Parse(string json)
+    {
+        if (json is null)
+        {
+            throw new ConfigurationException("Physics configuration JSON must not be null.");
+        }
+
+        using JsonDocument document = ParseJsonDocument(json);
+        JsonElement root = document.RootElement;
+
+        if (root.ValueKind != JsonValueKind.Object)
+        {
+            throw new ConfigurationException("Physics configuration JSON root must be an object.");
+        }
+
+        double fixedStepSeconds = GetRequiredDouble(root, "fixedStepSeconds");
+        int maxStepsPerUpdate = GetRequiredInt32(root, "maxStepsPerUpdate");
+        double gameSecondsPerRealSecond = GetRequiredDouble(root, "gameSecondsPerRealSecond");
+        double scramRecoveryTemperatureC = GetRequiredDouble(root, "scramRecoveryTemperatureC");
+        double startupPowerThresholdMw = GetRequiredDouble(root, "startupPowerThresholdMw");
+        double shutdownPowerThresholdMw = GetRequiredDouble(root, "shutdownPowerThresholdMw");
+        double overheatClearTemperatureC = GetRequiredDouble(root, "overheatClearTemperatureC");
+        double frozenThawTemperatureC = GetRequiredDouble(root, "frozenThawTemperatureC");
+        double meltdownTemperatureC = GetRequiredDouble(root, "meltdownTemperatureC");
+        double meltdownDurationSeconds = GetRequiredDouble(root, "meltdownDurationSeconds");
+
+        try
+        {
+            return new PhysicsConfig(
+                fixedStepSeconds,
+                maxStepsPerUpdate,
+                gameSecondsPerRealSecond,
+                scramRecoveryTemperatureC,
+                startupPowerThresholdMw,
+                shutdownPowerThresholdMw,
+                overheatClearTemperatureC,
+                frozenThawTemperatureC,
+                meltdownTemperatureC,
+                meltdownDurationSeconds);
+        }
+        catch (ArgumentException ex)
+        {
+            throw new ConfigurationException($"Invalid physics configuration: {ex.Message}", ex);
+        }
+    }
+
+    /// <summary>
+    /// Reads, parses, and validates a <see cref="PhysicsConfig"/> from a JSON file on disk.
+    /// </summary>
+    /// <param name="filePath">The path to the physics configuration JSON file.</param>
+    /// <returns>A validated <see cref="PhysicsConfig"/> instance.</returns>
+    /// <exception cref="ConfigurationException">
+    /// Thrown when <paramref name="filePath"/> is invalid, the file cannot be read,
+    /// or its content fails parsing or validation.
+    /// </exception>
+    public static PhysicsConfig Load(string filePath)
+    {
+        if (string.IsNullOrWhiteSpace(filePath))
+        {
+            throw new ConfigurationException("Physics configuration file path must not be null or whitespace.");
+        }
+
+        string json;
+        try
+        {
+            json = File.ReadAllText(filePath);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
+        {
+            throw new ConfigurationException(
+                $"Failed to read physics configuration file '{filePath}': {ex.Message}",
+                ex);
+        }
+
+        return Parse(json);
+    }
+
+    private static JsonDocument ParseJsonDocument(string json)
+    {
+        try
+        {
+            return JsonDocument.Parse(json);
+        }
+        catch (JsonException ex)
+        {
+            throw new ConfigurationException($"Failed to parse physics configuration JSON: {ex.Message}", ex);
+        }
+    }
+
+    private static double GetRequiredDouble(JsonElement root, string propertyName)
+    {
+        if (!root.TryGetProperty(propertyName, out JsonElement element))
+        {
+            throw new ConfigurationException($"Missing required configuration field '{propertyName}'.");
+        }
+
+        if (element.ValueKind == JsonValueKind.Null)
+        {
+            throw new ConfigurationException($"Configuration field '{propertyName}' must not be null.");
+        }
+
+        if (element.ValueKind != JsonValueKind.Number || !element.TryGetDouble(out double value))
+        {
+            throw new ConfigurationException($"Configuration field '{propertyName}' must be a valid number.");
+        }
+
+        return value;
+    }
+
+    private static int GetRequiredInt32(JsonElement root, string propertyName)
+    {
+        if (!root.TryGetProperty(propertyName, out JsonElement element))
+        {
+            throw new ConfigurationException($"Missing required configuration field '{propertyName}'.");
+        }
+
+        if (element.ValueKind == JsonValueKind.Null)
+        {
+            throw new ConfigurationException($"Configuration field '{propertyName}' must not be null.");
+        }
+
+        if (element.ValueKind != JsonValueKind.Number || !element.TryGetInt32(out int value))
+        {
+            throw new ConfigurationException($"Configuration field '{propertyName}' must be a valid 32-bit integer.");
+        }
+
+        return value;
+    }
+}
