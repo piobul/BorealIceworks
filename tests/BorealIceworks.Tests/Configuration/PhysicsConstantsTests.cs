@@ -20,6 +20,12 @@ public sealed class PhysicsConstantsTests
             PhysicsConstants.FrozenThawTemperatureC,
             PhysicsConstants.MeltdownTemperatureC,
             PhysicsConstants.MeltdownDurationSeconds,
+            PhysicsConstants.UraniumSpecificPowerMwPerKg,
+            PhysicsConstants.UraniumWasteActivityBqPerKg,
+            PhysicsConstants.UraniumWasteHalfLifeSeconds,
+            PhysicsConstants.MoxSpecificPowerMwPerKg,
+            PhysicsConstants.MoxWasteActivityBqPerKg,
+            PhysicsConstants.MoxWasteHalfLifeSeconds,
         ];
 
         // Act & Assert

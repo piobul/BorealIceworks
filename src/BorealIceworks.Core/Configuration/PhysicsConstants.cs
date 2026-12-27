@@ -54,4 +54,34 @@ public static class PhysicsConstants
     /// Default duration in simulation seconds above meltdown temperature before meltdown occurs (D8).
     /// </summary>
     public const double MeltdownDurationSeconds = 60.0;
+
+    /// <summary>
+    /// Default specific thermal power for uranium fuel per kilogram of fissile material, in megawatts per kilogram (D21).
+    /// </summary>
+    public const double UraniumSpecificPowerMwPerKg = 4.0;
+
+    /// <summary>
+    /// Default initial waste activity generated per kilogram of consumed uranium fuel, in becquerels per kilogram (D21).
+    /// </summary>
+    public const double UraniumWasteActivityBqPerKg = 1.0e13;
+
+    /// <summary>
+    /// Default radioactive half-life of spent uranium fuel waste, in simulation seconds (D21).
+    /// </summary>
+    public const double UraniumWasteHalfLifeSeconds = 9.5e8;
+
+    /// <summary>
+    /// Default specific thermal power for MOX fuel per kilogram of fissile material, in megawatts per kilogram (D21).
+    /// </summary>
+    public const double MoxSpecificPowerMwPerKg = 4.0;
+
+    /// <summary>
+    /// Default initial waste activity generated per kilogram of consumed MOX fuel, in becquerels per kilogram (D21).
+    /// </summary>
+    public const double MoxWasteActivityBqPerKg = 3.0e13;
+
+    /// <summary>
+    /// Default radioactive half-life of spent MOX fuel waste, in simulation seconds (D21).
+    /// </summary>
+    public const double MoxWasteHalfLifeSeconds = 1.5e9;
 }

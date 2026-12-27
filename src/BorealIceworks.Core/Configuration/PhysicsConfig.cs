@@ -1,7 +1,9 @@
+using BorealIceworks.Core.Fuels;
+
 namespace BorealIceworks.Core.Configuration;
 
 /// <summary>
-/// Immutable, validated physics and simulation configuration loaded from <c>data/physics.json</c> (D7, D8, D20).
+/// Immutable, validated physics and simulation configuration loaded from <c>data/physics.json</c> (D7, D8, D20, D21).
 /// </summary>
 public sealed record PhysicsConfig
 {
@@ -18,11 +20,16 @@ public sealed record PhysicsConfig
     /// <param name="frozenThawTemperatureC">The secondary loop temperature threshold in degrees Celsius above which a frozen loop thaws (D20).</param>
     /// <param name="meltdownTemperatureC">The core temperature threshold in degrees Celsius initiating meltdown progression.</param>
     /// <param name="meltdownDurationSeconds">The duration in simulation seconds above meltdown temperature before meltdown occurs (D8).</param>
+    /// <param name="uraniumFuel">The physical properties for uranium fuel (D11, D21).</param>
+    /// <param name="moxFuel">The physical properties for MOX fuel (D11, D21).</param>
     /// <exception cref="ArgumentOutOfRangeException">
     /// Thrown when any floating-point value is <see cref="double.NaN"/> or infinite;
     /// when <paramref name="fixedStepSeconds"/>, <paramref name="gameSecondsPerRealSecond"/>, or <paramref name="meltdownDurationSeconds"/> is less than or equal to zero;
     /// when <paramref name="maxStepsPerUpdate"/> is less than 1;
     /// or when <paramref name="shutdownPowerThresholdMw"/> is negative.
+    /// </exception>
+    /// <exception cref="ArgumentNullException">
+    /// Thrown when <paramref name="uraniumFuel"/> or <paramref name="moxFuel"/> is <see langword="null"/>.
     /// </exception>
     /// <exception cref="ArgumentException">
     /// Thrown when <paramref name="startupPowerThresholdMw"/> is not greater than <paramref name="shutdownPowerThresholdMw"/> (D20),
@@ -38,7 +45,9 @@ public sealed record PhysicsConfig
         double overheatClearTemperatureC,
         double frozenThawTemperatureC,
         double meltdownTemperatureC,
-        double meltdownDurationSeconds)
+        double meltdownDurationSeconds,
+        FuelProperties uraniumFuel,
+        FuelProperties moxFuel)
     {
         ThrowIfNotFinite(fixedStepSeconds, nameof(fixedStepSeconds));
         ThrowIfNotFinite(gameSecondsPerRealSecond, nameof(gameSecondsPerRealSecond));
@@ -71,6 +80,9 @@ public sealed record PhysicsConfig
                 nameof(scramRecoveryTemperatureC));
         }
 
+        ArgumentNullException.ThrowIfNull(uraniumFuel);
+        ArgumentNullException.ThrowIfNull(moxFuel);
+
         FixedStepSeconds = fixedStepSeconds;
         MaxStepsPerUpdate = maxStepsPerUpdate;
         GameSecondsPerRealSecond = gameSecondsPerRealSecond;
@@ -81,6 +93,8 @@ public sealed record PhysicsConfig
         FrozenThawTemperatureC = frozenThawTemperatureC;
         MeltdownTemperatureC = meltdownTemperatureC;
         MeltdownDurationSeconds = meltdownDurationSeconds;
+        UraniumFuel = uraniumFuel;
+        MoxFuel = moxFuel;
     }
 
     /// <summary>
@@ -96,7 +110,15 @@ public sealed record PhysicsConfig
         PhysicsConstants.OverheatClearTemperatureC,
         PhysicsConstants.FrozenThawTemperatureC,
         PhysicsConstants.MeltdownTemperatureC,
-        PhysicsConstants.MeltdownDurationSeconds);
+        PhysicsConstants.MeltdownDurationSeconds,
+        new FuelProperties(
+            PhysicsConstants.UraniumSpecificPowerMwPerKg,
+            PhysicsConstants.UraniumWasteActivityBqPerKg,
+            PhysicsConstants.UraniumWasteHalfLifeSeconds),
+        new FuelProperties(
+            PhysicsConstants.MoxSpecificPowerMwPerKg,
+            PhysicsConstants.MoxWasteActivityBqPerKg,
+            PhysicsConstants.MoxWasteHalfLifeSeconds));
 
     /// <summary>
     /// Gets the fixed simulation step duration in simulation seconds (D1).
@@ -147,6 +169,16 @@ public sealed record PhysicsConfig
     /// Gets the duration in simulation seconds above meltdown temperature before meltdown occurs (D8).
     /// </summary>
     public double MeltdownDurationSeconds { get; }
+
+    /// <summary>
+    /// Gets the physical properties for uranium fuel (D11, D21).
+    /// </summary>
+    public FuelProperties UraniumFuel { get; }
+
+    /// <summary>
+    /// Gets the physical properties for MOX fuel (D11, D21).
+    /// </summary>
+    public FuelProperties MoxFuel { get; }
 
     private static void ThrowIfNotFinite(double value, string paramName)
     {

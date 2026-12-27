@@ -8,5 +8,15 @@
     "overheatClearTemperatureC": 350.0,
     "frozenThawTemperatureC": 5.0,
     "meltdownTemperatureC": 800.0,
-    "meltdownDurationSeconds": 60.0
+    "meltdownDurationSeconds": 60.0,
+    "uraniumFuel": {
+        "specificPowerMwPerKg": 4.0,
+        "wasteActivityBqPerKg": 1.0e13,
+        "wasteHalfLifeSeconds": 9.5e8
+    },
+    "moxFuel": {
+        "specificPowerMwPerKg": 4.0,
+        "wasteActivityBqPerKg": 3.0e13,
+        "wasteHalfLifeSeconds": 1.5e9
+    }
 }

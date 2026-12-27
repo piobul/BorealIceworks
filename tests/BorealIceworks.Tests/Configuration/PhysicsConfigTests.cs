@@ -48,6 +48,33 @@ public sealed class PhysicsConfigTests
         Assert.Equal(paramName, exception.ParamName);
     }
 
+    [Theory]
+    [InlineData("uraniumFuel")]
+    [InlineData("moxFuel")]
+    public void Constructor_NullFuelProperties_ThrowsArgumentNullException(string paramName)
+    {
+        // Arrange
+        PhysicsConfig baseline = PhysicsConfig.Default;
+
+        // Act
+        var exception = Assert.Throws<ArgumentNullException>(() => new PhysicsConfig(
+            baseline.FixedStepSeconds,
+            baseline.MaxStepsPerUpdate,
+            baseline.GameSecondsPerRealSecond,
+            baseline.ScramRecoveryTemperatureC,
+            baseline.StartupPowerThresholdMw,
+            baseline.ShutdownPowerThresholdMw,
+            baseline.OverheatClearTemperatureC,
+            baseline.FrozenThawTemperatureC,
+            baseline.MeltdownTemperatureC,
+            baseline.MeltdownDurationSeconds,
+            paramName == "uraniumFuel" ? null! : baseline.UraniumFuel,
+            paramName == "moxFuel" ? null! : baseline.MoxFuel));
+
+        // Assert
+        Assert.Equal(paramName, exception.ParamName);
+    }
+
     private static PhysicsConfig CreateWithDoubleOverride(PhysicsConfig baseline, string paramName, double value) =>
         new(
             paramName == "fixedStepSeconds" ? value : baseline.FixedStepSeconds,
@@ -59,5 +86,7 @@ public sealed class PhysicsConfigTests
             paramName == "overheatClearTemperatureC" ? value : baseline.OverheatClearTemperatureC,
             paramName == "frozenThawTemperatureC" ? value : baseline.FrozenThawTemperatureC,
             paramName == "meltdownTemperatureC" ? value : baseline.MeltdownTemperatureC,
-            paramName == "meltdownDurationSeconds" ? value : baseline.MeltdownDurationSeconds);
+            paramName == "meltdownDurationSeconds" ? value : baseline.MeltdownDurationSeconds,
+            baseline.UraniumFuel,
+            baseline.MoxFuel);
 }

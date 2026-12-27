@@ -1,9 +1,10 @@
 using System.Text.Json;
+using BorealIceworks.Core.Fuels;
 
 namespace BorealIceworks.Core.Configuration;
 
 /// <summary>
-/// Parses and loads <see cref="PhysicsConfig"/> instances from camelCase JSON using <see cref="System.Text.Json"/> (D7).
+/// Parses and loads <see cref="PhysicsConfig"/> instances from camelCase JSON using <see cref="System.Text.Json"/> (D7, D21).
 /// </summary>
 public static class PhysicsConfigLoader
 {
@@ -41,6 +42,8 @@ public static class PhysicsConfigLoader
         double frozenThawTemperatureC = GetRequiredDouble(root, "frozenThawTemperatureC");
         double meltdownTemperatureC = GetRequiredDouble(root, "meltdownTemperatureC");
         double meltdownDurationSeconds = GetRequiredDouble(root, "meltdownDurationSeconds");
+        FuelProperties uraniumFuel = GetRequiredFuelProperties(root, "uraniumFuel");
+        FuelProperties moxFuel = GetRequiredFuelProperties(root, "moxFuel");
 
         try
         {
@@ -54,7 +57,9 @@ public static class PhysicsConfigLoader
                 overheatClearTemperatureC,
                 frozenThawTemperatureC,
                 meltdownTemperatureC,
-                meltdownDurationSeconds);
+                meltdownDurationSeconds,
+                uraniumFuel,
+                moxFuel);
         }
         catch (ArgumentException ex)
         {
@@ -105,21 +110,55 @@ public static class PhysicsConfigLoader
         }
     }
 
-    private static double GetRequiredDouble(JsonElement root, string propertyName)
+    private static FuelProperties GetRequiredFuelProperties(JsonElement root, string objectName)
     {
-        if (!root.TryGetProperty(propertyName, out JsonElement element))
+        if (!root.TryGetProperty(objectName, out JsonElement element))
         {
-            throw new ConfigurationException($"Missing required configuration field '{propertyName}'.");
+            throw new ConfigurationException($"Missing required configuration field '{objectName}'.");
         }
 
         if (element.ValueKind == JsonValueKind.Null)
         {
-            throw new ConfigurationException($"Configuration field '{propertyName}' must not be null.");
+            throw new ConfigurationException($"Configuration field '{objectName}' must not be null.");
+        }
+
+        if (element.ValueKind != JsonValueKind.Object)
+        {
+            throw new ConfigurationException($"Configuration field '{objectName}' must be an object.");
+        }
+
+        double specificPowerMwPerKg = GetRequiredDouble(element, "specificPowerMwPerKg", objectName);
+        double wasteActivityBqPerKg = GetRequiredDouble(element, "wasteActivityBqPerKg", objectName);
+        double wasteHalfLifeSeconds = GetRequiredDouble(element, "wasteHalfLifeSeconds", objectName);
+
+        try
+        {
+            return new FuelProperties(specificPowerMwPerKg, wasteActivityBqPerKg, wasteHalfLifeSeconds);
+        }
+        catch (ArgumentException ex)
+        {
+            string fieldPath = string.IsNullOrEmpty(ex.ParamName) ? objectName : $"{objectName}.{ex.ParamName}";
+            throw new ConfigurationException($"Invalid physics configuration field '{fieldPath}': {ex.Message}", ex);
+        }
+    }
+
+    private static double GetRequiredDouble(JsonElement parent, string propertyName, string? prefix = null)
+    {
+        string fieldPath = prefix is null ? propertyName : $"{prefix}.{propertyName}";
+
+        if (!parent.TryGetProperty(propertyName, out JsonElement element))
+        {
+            throw new ConfigurationException($"Missing required configuration field '{fieldPath}'.");
+        }
+
+        if (element.ValueKind == JsonValueKind.Null)
+        {
+            throw new ConfigurationException($"Configuration field '{fieldPath}' must not be null.");
         }
 
         if (element.ValueKind != JsonValueKind.Number || !element.TryGetDouble(out double value))
         {
-            throw new ConfigurationException($"Configuration field '{propertyName}' must be a valid number.");
+            throw new ConfigurationException($"Configuration field '{fieldPath}' must be a valid number.");
         }
 
         return value;
