@@ -71,7 +71,8 @@ public sealed class PhysicsConfigTests
             paramName == "uraniumFuel" ? null! : baseline.UraniumFuel,
             paramName == "moxFuel" ? null! : baseline.MoxFuel,
             baseline.Moderator,
-            baseline.FuelRod));
+            baseline.FuelRod,
+            baseline.ReactorCore));
 
         // Assert
         Assert.Equal(paramName, exception.ParamName);
@@ -98,7 +99,8 @@ public sealed class PhysicsConfigTests
             baseline.UraniumFuel,
             baseline.MoxFuel,
             null!,
-            baseline.FuelRod));
+            baseline.FuelRod,
+            baseline.ReactorCore));
 
         // Assert
         Assert.Equal("moderator", exception.ParamName);
@@ -125,10 +127,39 @@ public sealed class PhysicsConfigTests
             baseline.UraniumFuel,
             baseline.MoxFuel,
             baseline.Moderator,
-            null!));
+            null!,
+            baseline.ReactorCore));
 
         // Assert
         Assert.Equal("fuelRod", exception.ParamName);
+    }
+
+    [Fact]
+    public void Constructor_NullReactorCoreProperties_ThrowsArgumentNullException()
+    {
+        // Arrange
+        PhysicsConfig baseline = PhysicsConfig.Default;
+
+        // Act
+        var exception = Assert.Throws<ArgumentNullException>(() => new PhysicsConfig(
+            baseline.FixedStepSeconds,
+            baseline.MaxStepsPerUpdate,
+            baseline.GameSecondsPerRealSecond,
+            baseline.ScramRecoveryTemperatureC,
+            baseline.StartupPowerThresholdMw,
+            baseline.ShutdownPowerThresholdMw,
+            baseline.OverheatClearTemperatureC,
+            baseline.FrozenThawTemperatureC,
+            baseline.MeltdownTemperatureC,
+            baseline.MeltdownDurationSeconds,
+            baseline.UraniumFuel,
+            baseline.MoxFuel,
+            baseline.Moderator,
+            baseline.FuelRod,
+            null!));
+
+        // Assert
+        Assert.Equal("reactorCore", exception.ParamName);
     }
 
     private static PhysicsConfig CreateWithDoubleOverride(PhysicsConfig baseline, string paramName, double value) =>
@@ -146,5 +177,6 @@ public sealed class PhysicsConfigTests
             baseline.UraniumFuel,
             baseline.MoxFuel,
             baseline.Moderator,
-            baseline.FuelRod);
+            baseline.FuelRod,
+            baseline.ReactorCore);
 }

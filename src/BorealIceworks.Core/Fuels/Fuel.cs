@@ -73,6 +73,11 @@ public abstract class Fuel
     protected internal double EnergyMjPerKg => Properties.EnergyMjPerKg;
 
     /// <summary>
+    /// Gets the xenon poisoning buildup multiplier for this fuel.
+    /// </summary>
+    protected internal double XenonBuildupFactor => Properties.XenonBuildupFactor;
+
+    /// <summary>
     /// Computes the current unmoderated thermal power output of the remaining fuel mass, in megawatts (MWt).
     /// </summary>
     /// <returns>The thermal power in megawatts.</returns>

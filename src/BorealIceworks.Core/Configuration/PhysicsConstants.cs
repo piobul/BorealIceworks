@@ -139,4 +139,34 @@ public static class PhysicsConstants
     /// Default maximum temperature bound for a fuel rod, in degrees Celsius (D22).
     /// </summary>
     public const double FuelRodMaxTemperatureC = 3000.0;
+
+    /// <summary>
+    /// Default iodine-135 decay time constant in simulation seconds (D22).
+    /// </summary>
+    public const double ReactorCoreIodineTauSeconds = 3600.0;
+
+    /// <summary>
+    /// Default xenon-135 decay time constant in simulation seconds (D22).
+    /// </summary>
+    public const double ReactorCoreXenonTauSeconds = 5400.0;
+
+    /// <summary>
+    /// Default normalized xenon source coefficient from iodine decay in [0, 1] (D22).
+    /// </summary>
+    public const double ReactorCoreXenonSourceRatio = 0.5;
+
+    /// <summary>
+    /// Default baseline xenon removal ratio at zero power in (0, 1] (D22).
+    /// </summary>
+    public const double ReactorCoreXenonBurnoffBaseRatio = 0.3;
+
+    /// <summary>
+    /// Default maximum fractional thermal power reduction at full xenon poisoning in [0, 1] (D22).
+    /// </summary>
+    public const double ReactorCoreXenonMaxPowerPenalty = 0.6;
+
+    /// <summary>
+    /// Default remaining fuel mass fraction threshold at or below which a fuel rod is spent, in [0, 1] (D22).
+    /// </summary>
+    public const double ReactorCoreSpentFuelRatio = 0.05;
 }

@@ -33,5 +33,13 @@
         "initialTemperatureC": 20.0,
         "minTemperatureC": -50.0,
         "maxTemperatureC": 3000.0
+    },
+    "reactorCore": {
+        "iodineTauSeconds": 3600.0,
+        "xenonTauSeconds": 5400.0,
+        "xenonSourceRatio": 0.5,
+        "xenonBurnoffBaseRatio": 0.3,
+        "xenonMaxPowerPenalty": 0.6,
+        "spentFuelRatio": 0.05
     }
 }

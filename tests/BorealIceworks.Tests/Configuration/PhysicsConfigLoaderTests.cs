@@ -45,6 +45,14 @@ public sealed class PhysicsConfigLoaderTests
                 "initialTemperatureC": 25.0,
                 "minTemperatureC": -40.0,
                 "maxTemperatureC": 2800.0
+            },
+            "reactorCore": {
+                "iodineTauSeconds": 3000.0,
+                "xenonTauSeconds": 4800.0,
+                "xenonSourceRatio": 0.55,
+                "xenonBurnoffBaseRatio": 0.25,
+                "xenonMaxPowerPenalty": 0.65,
+                "spentFuelRatio": 0.08
             }
         }
         """;
@@ -58,6 +66,7 @@ public sealed class PhysicsConfigLoaderTests
         var expectedMox = new FuelProperties(4.5, 3.4e13, 1.8e9, 1.2e6, 1.4);
         var expectedModerator = new ModeratorProperties(0.98, 0.92, 0.85);
         var expectedFuelRod = new FuelRodProperties(6.5, 25.0, -40.0, 2800.0);
+        var expectedReactorCore = new ReactorCoreProperties(3000.0, 4800.0, 0.55, 0.25, 0.65, 0.08);
 
         // Act
         PhysicsConfig config = PhysicsConfigLoader.Parse(json);
@@ -77,6 +86,7 @@ public sealed class PhysicsConfigLoaderTests
         Assert.Equal(expectedMox, config.MoxFuel);
         Assert.Equal(expectedModerator, config.Moderator);
         Assert.Equal(expectedFuelRod, config.FuelRod);
+        Assert.Equal(expectedReactorCore, config.ReactorCore);
     }
 
     [Theory]
@@ -94,6 +104,7 @@ public sealed class PhysicsConfigLoaderTests
     [InlineData("moxFuel")]
     [InlineData("moderator")]
     [InlineData("fuelRod")]
+    [InlineData("reactorCore")]
     public void Parse_MissingField_ThrowsWithFieldName(string missingField)
     {
         // Arrange
@@ -150,6 +161,7 @@ public sealed class PhysicsConfigLoaderTests
     [InlineData("moxFuel")]
     [InlineData("moderator")]
     [InlineData("fuelRod")]
+    [InlineData("reactorCore")]
     public void Parse_NullField_ThrowsConfigurationException(string nullField)
     {
         // Arrange
@@ -315,6 +327,53 @@ public sealed class PhysicsConfigLoaderTests
         if (expectedInnerType is not null)
         {
             Assert.IsType(expectedInnerType, exception.InnerException);
+        }
+    }
+
+    [Theory]
+    [InlineData("iodineTauSeconds", null, false)]
+    [InlineData("xenonTauSeconds", null, false)]
+    [InlineData("xenonSourceRatio", null, false)]
+    [InlineData("xenonBurnoffBaseRatio", null, false)]
+    [InlineData("xenonMaxPowerPenalty", null, false)]
+    [InlineData("spentFuelRatio", null, false)]
+    [InlineData("iodineTauSeconds", "0.0", true)]
+    [InlineData("xenonTauSeconds", "-10.0", true)]
+    [InlineData("xenonSourceRatio", "1.1", true)]
+    [InlineData("xenonBurnoffBaseRatio", "0.0", true)]
+    [InlineData("xenonMaxPowerPenalty", "-0.1", true)]
+    [InlineData("spentFuelRatio", "1.01", true)]
+    public void Parse_InvalidReactorCoreField_ThrowsWithFieldPath(
+        string fieldName,
+        string? rawJsonValue,
+        bool expectOutOfRangeInner)
+    {
+        // Arrange
+        JsonObject root = JsonNode.Parse(ValidJson)!.AsObject();
+        JsonObject reactorCoreObject = root["reactorCore"]!.AsObject();
+        if (rawJsonValue is null)
+        {
+            if (!reactorCoreObject.Remove(fieldName))
+            {
+                throw new InvalidOperationException($"Test setup failed: field 'reactorCore.{fieldName}' was not present.");
+            }
+        }
+        else
+        {
+            reactorCoreObject[fieldName] = JsonNode.Parse(rawJsonValue);
+        }
+
+        string json = root.ToJsonString();
+        string expectedPath = $"reactorCore.{fieldName}";
+
+        // Act
+        var exception = Assert.Throws<ConfigurationException>(() => PhysicsConfigLoader.Parse(json));
+
+        // Assert
+        Assert.Contains(expectedPath, exception.Message, StringComparison.Ordinal);
+        if (expectOutOfRangeInner)
+        {
+            Assert.IsType<ArgumentOutOfRangeException>(exception.InnerException);
         }
     }
 

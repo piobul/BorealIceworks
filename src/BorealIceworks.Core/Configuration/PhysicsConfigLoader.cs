@@ -47,6 +47,7 @@ public static class PhysicsConfigLoader
         FuelProperties moxFuel = GetRequiredFuelProperties(root, "moxFuel");
         ModeratorProperties moderator = GetRequiredModeratorProperties(root, "moderator");
         FuelRodProperties fuelRod = GetRequiredFuelRodProperties(root, "fuelRod");
+        ReactorCoreProperties reactorCore = GetRequiredReactorCoreProperties(root, "reactorCore");
 
         try
         {
@@ -64,7 +65,8 @@ public static class PhysicsConfigLoader
                 uraniumFuel,
                 moxFuel,
                 moderator,
-                fuelRod);
+                fuelRod,
+                reactorCore);
         }
         catch (ArgumentException ex)
         {
@@ -179,6 +181,34 @@ public static class PhysicsConfigLoader
                 initialTemperatureC,
                 minTemperatureC,
                 maxTemperatureC);
+        }
+        catch (ArgumentException ex)
+        {
+            string fieldPath = string.IsNullOrEmpty(ex.ParamName) ? objectName : $"{objectName}.{ex.ParamName}";
+            throw new ConfigurationException($"Invalid physics configuration field '{fieldPath}': {ex.Message}", ex);
+        }
+    }
+
+    private static ReactorCoreProperties GetRequiredReactorCoreProperties(JsonElement root, string objectName)
+    {
+        JsonElement element = GetRequiredObject(root, objectName);
+
+        double iodineTauSeconds = GetRequiredDouble(element, "iodineTauSeconds", objectName);
+        double xenonTauSeconds = GetRequiredDouble(element, "xenonTauSeconds", objectName);
+        double xenonSourceRatio = GetRequiredDouble(element, "xenonSourceRatio", objectName);
+        double xenonBurnoffBaseRatio = GetRequiredDouble(element, "xenonBurnoffBaseRatio", objectName);
+        double xenonMaxPowerPenalty = GetRequiredDouble(element, "xenonMaxPowerPenalty", objectName);
+        double spentFuelRatio = GetRequiredDouble(element, "spentFuelRatio", objectName);
+
+        try
+        {
+            return new ReactorCoreProperties(
+                iodineTauSeconds,
+                xenonTauSeconds,
+                xenonSourceRatio,
+                xenonBurnoffBaseRatio,
+                xenonMaxPowerPenalty,
+                spentFuelRatio);
         }
         catch (ArgumentException ex)
         {

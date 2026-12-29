@@ -117,7 +117,6 @@ class Reactor <<Context>> {
 - currentState : IReactorState
 - pendingState : IReactorState
 - states : IReadOnlyDictionary<string, IReactorState>
-- xenonPoisoningRatio : double
 - eventLog : ISimulationEventLog
   + SetState(target: IReactorState) : bool
   + ApplyPendingState() : void
@@ -131,6 +130,8 @@ class FuelProperties <<record>> {
   + SpecificPowerMwPerKg : double
   + WasteActivityBqPerKg : double
   + WasteHalfLifeSeconds : double
+  + EnergyMjPerKg : double
+  + XenonBuildupFactor : double
 }
 
 abstract class Fuel {
@@ -139,6 +140,7 @@ abstract class Fuel {
   + InitialMassKg : double
   + IsDepleted : bool
   # EnergyMjPerKg : double <<protected internal>>
+  # XenonBuildupFactor : double <<protected internal>>
   # Properties : FuelProperties
   + {abstract} GetThermalPowerMw() : double
   + Consume(massKg: double) : RadioactiveWaste
@@ -186,10 +188,27 @@ class ControlRod {
   + Insert(levelRatio: double) : void
 }
 
+class ReactorCoreProperties <<record>> {
+  + IodineTauSeconds : double
+  + XenonTauSeconds : double
+  + XenonSourceRatio : double
+  + XenonBurnoffBaseRatio : double
+  + XenonMaxPowerPenalty : double
+  + SpentFuelRatio : double
+}
+
 class ReactorCore {
 - fuelRods : List<FuelRod>
 - controlRods : List<ControlRod>
+- properties : ReactorCoreProperties
+  + FuelRods : IReadOnlyList<FuelRod>
+  + ControlRods : IReadOnlyList<ControlRod>
+  + IodineRatio : double
+  + XenonRatio : double
+  + CoreTemperatureC : double
+  + AdjustControlRods(levelRatio: double) : void
   + GetTotalThermalPowerMw() : double
+  + Tick(fixedDtSeconds: double) : void
   + Scram() : void
   + UnloadSpentRods() : IReadOnlyList<RadioactiveWaste>
 }
@@ -211,6 +230,7 @@ Moderator --> ModeratorType
 ModeratorProperties --> ModeratorType
 Reactor *-down- "1" IReactorState
 Reactor *-down- "1" ReactorCore
+ReactorCore --> "1" ReactorCoreProperties
 ReactorCore *-down- "1..*" ControlRod
 ReactorCore *-down- "1..*" FuelRod
 FuelRod -down-> "1" Fuel
