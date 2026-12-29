@@ -5,12 +5,13 @@ namespace BorealIceworks.Core.Reactors;
 
 /// <summary>
 /// Represents the nuclear reactor core aggregate managing fuel rods, control rods, thermal power output,
-/// fuel burnup, iodine-xenon poisoning dynamics, and spent fuel unloading (D2, D22).
+/// fuel burnup, iodine-xenon poisoning dynamics, and spent fuel unloading (D2, D22, D23).
 /// </summary>
 public sealed class ReactorCore
 {
     private readonly List<FuelRod> _fuelRods;
     private readonly List<ControlRod> _controlRods;
+    private readonly Moderator _moderator;
     private readonly ReactorCoreProperties _properties;
 
     /// <summary>
@@ -18,9 +19,11 @@ public sealed class ReactorCore
     /// </summary>
     /// <param name="fuelRods">The initial fuel rods loaded into the core (at least one required).</param>
     /// <param name="controlRods">The control rods installed in the core (at least one required).</param>
+    /// <param name="moderator">The neutron moderator owned by this core.</param>
     /// <param name="properties">The validated iodine-xenon kinetics and spent fuel properties.</param>
     /// <exception cref="ArgumentNullException">
-    /// Thrown when <paramref name="fuelRods"/>, <paramref name="controlRods"/>, or <paramref name="properties"/> is <see langword="null"/>.
+    /// Thrown when <paramref name="fuelRods"/>, <paramref name="controlRods"/>, <paramref name="moderator"/>,
+    /// or <paramref name="properties"/> is <see langword="null"/>.
     /// </exception>
     /// <exception cref="ArgumentException">
     /// Thrown when <paramref name="fuelRods"/> or <paramref name="controlRods"/> is empty or contains a <see langword="null"/> element.
@@ -28,10 +31,12 @@ public sealed class ReactorCore
     public ReactorCore(
         IEnumerable<FuelRod> fuelRods,
         IEnumerable<ControlRod> controlRods,
+        Moderator moderator,
         ReactorCoreProperties properties)
     {
         ArgumentNullException.ThrowIfNull(fuelRods);
         ArgumentNullException.ThrowIfNull(controlRods);
+        ArgumentNullException.ThrowIfNull(moderator);
         ArgumentNullException.ThrowIfNull(properties);
 
         _fuelRods = new List<FuelRod>(fuelRods);
@@ -57,6 +62,7 @@ public sealed class ReactorCore
             throw new ArgumentException("Control rod collection must not contain null elements.", nameof(controlRods));
         }
 
+        _moderator = moderator;
         _properties = properties;
     }
 
@@ -69,6 +75,11 @@ public sealed class ReactorCore
     /// Gets the read-only list of control rods installed in the core.
     /// </summary>
     public IReadOnlyList<ControlRod> ControlRods => _controlRods.AsReadOnly();
+
+    /// <summary>
+    /// Gets the neutron moderator owned by this core.
+    /// </summary>
+    public Moderator Moderator => _moderator;
 
     /// <summary>
     /// Gets the normalized iodine-135 concentration ratio in [0, 1].
@@ -121,10 +132,10 @@ public sealed class ReactorCore
     }
 
     /// <summary>
-    /// Computes the current net thermal power output of the core in megawatts (MWt),
-    /// accounting for average control rod insertion and xenon poisoning penalty.
+    /// Computes the current net moderated thermal power output of the core in megawatts (MWt),
+    /// accounting for moderator efficiency, average control rod insertion, and xenon poisoning penalty.
     /// </summary>
-    /// <returns>The non-negative thermal power in megawatts.</returns>
+    /// <returns>The non-negative moderated thermal power in megawatts.</returns>
     public double GetTotalThermalPowerMw()
     {
         double totalFuelPowerMw = GetTotalFuelPowerMw();
@@ -132,8 +143,8 @@ public sealed class ReactorCore
     }
 
     /// <summary>
-    /// Advances the core by one fixed simulation step: distributes thermal power across fuel rods for heating and burnup,
-    /// then updates iodine-135 and xenon-135 concentrations via explicit Euler integration.
+    /// Advances the core by one fixed simulation step: distributes moderated thermal power across fuel rods
+    /// for heating and burnup, then updates iodine-135 and xenon-135 concentrations via explicit Euler integration.
     /// Non-positive durations perform no change.
     /// </summary>
     /// <param name="fixedDtSeconds">The fixed simulation step duration in simulation seconds.</param>
@@ -292,8 +303,9 @@ public sealed class ReactorCore
 
     private double ComputeThermalPowerMw(double totalFuelPowerMw, double xenonRatio)
     {
+        double moderatedFuelPowerMw = _moderator.Moderate(totalFuelPowerMw);
         double averageInsertion = GetAverageInsertionRatio();
-        double rawPowerMw = totalFuelPowerMw
+        double rawPowerMw = moderatedFuelPowerMw
             * (1.0 - averageInsertion)
             * (1.0 - _properties.XenonMaxPowerPenalty * xenonRatio);
 

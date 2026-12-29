@@ -222,6 +222,13 @@ This document records the core architectural and design decisions for **Boreal I
 - **Consequence for code:** Step 2.2 part 1 adds `ModeratorType`, `ModeratorProperties`, `Moderator`, and `ControlRod` in `BorealIceworks.Core.Reactors`, plus `PhysicsConfig.Moderator` and dot-delimited loader validation. `FuelProperties.XenonBuildupFactor`, `FuelRod`, and `ReactorCore` follow in parts 2–3, and `Reactor` applies moderator efficiency in step 3.2.
 - **PL:** Ksenon przechodzi z `Reactor` do `ReactorCore` z modelem `dI/dt = (p - I)/tauI`, `dX/dt = (s*I - X*(k + (1-k)*p))/tauX` (`p` to ułamek mocy maksymalnej), a MOX ma `XenonBuildupFactor > 1` w `FuelProperties`. Nowe składowe to `ControlRod.InsertionRatio`, `FuelRod.TemperatureC`, `ReactorCore.XenonRatio`, `CoreTemperatureC` (najgorętszy pręt), `AdjustControlRods` i `Tick`. Wypalanie liczone jest według energii (`EnergyMjPerKg`), odpad sumuje się w `FuelRod`, `UnloadSpentRods` usuwa pręty poniżej progu z JSON, a sprawność moderatora pochodzi z konfiguracji i będzie stosowana przez `Reactor` (krok 3.2).
 
+### D23. Simulation Clock and Moderator Placement
+* **Decision:** Introduce `ISimulationClock` (`SimTimeSeconds : double`) and inject it into `Reactor` alongside `ISimulationEventLog` so state-transition and SCRAM events are timestamped without reading the system clock. Move `Moderator` ownership from `Reactor` into `ReactorCore` (superseding the `Reactor`-level moderator placement noted in D22) so `ReactorCore.GetTotalThermalPowerMw()` and `ReactorCore.Tick(fixedDtSeconds)` both apply moderator efficiency and report the same thermal power used to heat fuel rods.
+* **In plain words:** The reactor gets its event timestamps from an injected clock interface, and the moderator sits inside the core so fuel heating and reported megawatts always match.
+* **Why:** Preserves deterministic event logging in unit tests and prevents discrepancies between core heating and reported thermal output.
+* **Consequence for code:** `ReactorCore` requires a `Moderator` in its constructor; `Reactor` requires `ISimulationEventLog` and `ISimulationClock` and exposes `AdjustControlRods(levelRatio)` and `GetThermalPowerMw()`.
+* **PL:** `Reactor` otrzymuje czas przez `ISimulationClock` do logowania zdarzeń, a `Moderator` należy do `ReactorCore` (zastępując zapis z D22), dzięki czemu ta sama moc grzeje pręty i jest raportowana.
+
 ---
 
 ## Naming Unification (Rename Table)

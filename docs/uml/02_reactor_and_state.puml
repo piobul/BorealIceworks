@@ -58,6 +58,10 @@ enum ModeratorType {
   Graphite
 }
 
+interface ISimulationClock {
+  + SimTimeSeconds : double
+}
+
 class ReactorPlant <<Aggregate>> {
 - reactor : Reactor
 - primaryLoop : PrimaryLoop
@@ -126,11 +130,11 @@ class Moderator {
 
 class Reactor <<Context>> {
 - core : ReactorCore
-- moderator : Moderator
 - currentState : IReactorState
 - pendingState : IReactorState
 - states : IReadOnlyDictionary<string, IReactorState>
 - eventLog : ISimulationEventLog
+- clock : ISimulationClock
   + Core : ReactorCore
   + CurrentState : IReactorState
   + PendingState : IReactorState?
@@ -217,9 +221,11 @@ class ReactorCoreProperties <<record>> {
 class ReactorCore {
 - fuelRods : List<FuelRod>
 - controlRods : List<ControlRod>
+- moderator : Moderator
 - properties : ReactorCoreProperties
   + FuelRods : IReadOnlyList<FuelRod>
   + ControlRods : IReadOnlyList<ControlRod>
+  + Moderator : Moderator
   + IodineRatio : double
   + XenonRatio : double
   + CoreTemperatureC : double
@@ -244,11 +250,12 @@ FrozenLoopState --|> ReactorStateBase
 ScramEmergencyState --|> ReactorStateBase
 
 ReactorPlant *-- "1" Reactor
-Reactor *-left- "1" Moderator
+ReactorCore *-down- "1" Moderator
 Moderator --> ModeratorType
 ModeratorProperties --> ModeratorType
 Reactor *-down- "1" IReactorState
 Reactor *-down- "1" ReactorCore
+Reactor --> "1" ISimulationClock
 ReactorCore --> "1" ReactorCoreProperties
 ReactorCore *-down- "1..*" ControlRod
 ReactorCore *-down- "1..*" FuelRod
@@ -449,7 +456,7 @@ UraniumFuel -[hidden]down- ControlRoom
 ScramEmergencyState -[hidden]down- Sensor
 
 note bottom of Reactor
-Transitions & SCRAM (D6, D13, D20):
+Transitions & SCRAM (D6, D13, D20, D23):
 Allowed exits:
 - ColdShutdown(0) -> NormalOperation, ScramEmergency
 - NormalOperation(1) -> OverheatingAlert, FrozenLoop, ColdShutdown, ScramEmergency
