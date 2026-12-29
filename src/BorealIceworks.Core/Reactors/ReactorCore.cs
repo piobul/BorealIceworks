@@ -197,6 +197,45 @@ public sealed class ReactorCore
     }
 
     /// <summary>
+    /// Cools all fuel rods evenly by distributing <paramref name="removedHeatMw"/> across them.
+    /// Non-positive inputs perform no change.
+    /// </summary>
+    /// <param name="removedHeatMw">The total thermal cooling power to remove in megawatts.</param>
+    /// <param name="fixedDtSeconds">The fixed simulation step duration in simulation seconds.</param>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// Thrown when <paramref name="removedHeatMw"/> or <paramref name="fixedDtSeconds"/> is <see cref="double.NaN"/> or infinite.
+    /// </exception>
+    public void Cool(double removedHeatMw, double fixedDtSeconds)
+    {
+        if (!double.IsFinite(removedHeatMw))
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(removedHeatMw),
+                removedHeatMw,
+                "removedHeatMw must be a finite number.");
+        }
+
+        if (!double.IsFinite(fixedDtSeconds))
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(fixedDtSeconds),
+                fixedDtSeconds,
+                "fixedDtSeconds must be a finite number.");
+        }
+
+        if (removedHeatMw <= 0.0 || fixedDtSeconds <= 0.0 || _fuelRods.Count == 0)
+        {
+            return;
+        }
+
+        double perRodHeatMw = removedHeatMw / _fuelRods.Count;
+        for (int i = 0; i < _fuelRods.Count; i++)
+        {
+            _fuelRods[i].Cool(perRodHeatMw, fixedDtSeconds);
+        }
+    }
+
+    /// <summary>
     /// Immediately inserts all control rods to the fully inserted position (<c>1.0</c>).
     /// </summary>
     public void Scram()

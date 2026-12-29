@@ -30,6 +30,15 @@ class ReactorContext <<record>> {
   + FixedDtSeconds : double
   + AmbientTemperatureC : double
   + HeatRemovedMw : double
+  + SecondaryLoopTemperatureC : double
+}
+
+class ReactorStateNames <<static>> {
+  + {static} ColdShutdown : string
+  + {static} NormalOperation : string
+  + {static} OverheatingAlert : string
+  + {static} FrozenLoop : string
+  + {static} ScramEmergency : string
 }
 
 enum ModeratorType {
@@ -118,6 +127,9 @@ class Reactor <<Context>> {
 - pendingState : IReactorState
 - states : IReadOnlyDictionary<string, IReactorState>
 - eventLog : ISimulationEventLog
+  + Core : ReactorCore
+  + CurrentState : IReactorState
+  + PendingState : IReactorState?
   + SetState(target: IReactorState) : bool
   + ApplyPendingState() : void
   + UpdateTick(context: ReactorContext) : void
@@ -209,6 +221,7 @@ class ReactorCore {
   + AdjustControlRods(levelRatio: double) : void
   + GetTotalThermalPowerMw() : double
   + Tick(fixedDtSeconds: double) : void
+  + Cool(removedHeatMw: double, fixedDtSeconds: double) : void
   + Scram() : void
   + UnloadSpentRods() : IReadOnlyList<RadioactiveWaste>
 }
