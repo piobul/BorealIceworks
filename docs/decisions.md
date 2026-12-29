@@ -175,13 +175,13 @@ This document records the core architectural and design decisions for **Boreal I
 
   **`SafetyPriority` & Allowed Transitions Table**
 
-  | Current State | `SafetyPriority` | Allowed Targets (`AcceptsTransitionTo`) | Exit / Recovery Condition (owned by state, thresholds in `data/physics.json`) |
-  | :--- | :---: | :--- | :--- |
-  | `ColdShutdownState` | `0` | `NormalOperationState`, `ScramEmergencyState` | Requests `NormalOperationState` when thermal power ≥ `StartupPowerThresholdMw` |
-  | `NormalOperationState` | `1` | `OverheatingAlertState`, `FrozenLoopState`, `ColdShutdownState`, `ScramEmergencyState` | Requests `ColdShutdownState` when thermal power < `ShutdownPowerThresholdMw` and rods fully inserted (`StartupPowerThresholdMw` > `ShutdownPowerThresholdMw`) |
-  | `FrozenLoopState` | `2` | `NormalOperationState`, `OverheatingAlertState`, `ScramEmergencyState` | Requests `NormalOperationState` when secondary loop temperature > `FrozenThawTemperatureC` |
-  | `OverheatingAlertState` | `3` | `NormalOperationState`, `ScramEmergencyState` | Requests `NormalOperationState` when core temperature < `OverheatClearTemperatureC` |
-  | `ScramEmergencyState` | `4` | `ColdShutdownState` only (plus no-op to itself) | Requests `ColdShutdownState` when core temperature < `ScramRecoveryTemperatureC` and all rods fully inserted; `UpdatePhysics` drives all rods to full insertion every tick (idempotent) |
+  | Current State           | `SafetyPriority` | Allowed Targets (`AcceptsTransitionTo`)                                                | Exit / Recovery Condition (owned by state, thresholds in `data/physics.json`)                                                                                                           |
+  | :---------------------- | :--------------: | :------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | `ColdShutdownState`     |       `0`        | `NormalOperationState`, `ScramEmergencyState`                                          | Requests `NormalOperationState` when thermal power ≥ `StartupPowerThresholdMw`                                                                                                          |
+  | `NormalOperationState`  |       `1`        | `OverheatingAlertState`, `FrozenLoopState`, `ColdShutdownState`, `ScramEmergencyState` | Requests `ColdShutdownState` when thermal power < `ShutdownPowerThresholdMw` and rods fully inserted (`StartupPowerThresholdMw` > `ShutdownPowerThresholdMw`)                           |
+  | `FrozenLoopState`       |       `2`        | `NormalOperationState`, `OverheatingAlertState`, `ScramEmergencyState`                 | Requests `NormalOperationState` when secondary loop temperature > `FrozenThawTemperatureC`                                                                                              |
+  | `OverheatingAlertState` |       `3`        | `NormalOperationState`, `ScramEmergencyState`                                          | Requests `NormalOperationState` when core temperature < `OverheatClearTemperatureC`                                                                                                     |
+  | `ScramEmergencyState`   |       `4`        | `ColdShutdownState` only (plus no-op to itself)                                        | Requests `ColdShutdownState` when core temperature < `ScramRecoveryTemperatureC` and all rods fully inserted; `UpdatePhysics` drives all rods to full insertion every tick (idempotent) |
 
   Every state accepts `ScramEmergencyState`; transitioning to the already active state is a no-op (no log). Entry into `OverheatingAlertState` or `FrozenLoopState` comes from sensors/`ControlRoom` thresholds in stage 6. Only applied transitions are logged (`EventCategory.StateChange`); rejected requests are not logged. `SetState` returns `false` without logging if rejected, otherwise stores `pendingState` only if empty or `target.SafetyPriority > pendingState.SafetyPriority` (ties keep the earlier request) and returns `true`. `ApplyPendingState` re-validates `pendingState` at stage 0, applies or silently discards, always clears `pendingState`, and logs applied transitions. `TriggerScram` is a no-op if already in `ScramEmergencyState`; otherwise switches immediately, clears `pendingState`, and logs `StateChange` / `Critical` (source: operator). States are stateless singletons or hold only data derived from `ReactorContext`, and transitions never read the clock or `IRandomSource`.
 
@@ -191,22 +191,36 @@ This document records the core architectural and design decisions for **Boreal I
 
   **Situation → Result Table**
 
-  | # | Situation | Result |
-  | :-: | :--- | :--- |
-  | 1 | Sensor request pending + operator SCRAM in same step | SCRAM wins; `pendingState` is cleared |
-  | 2 | Sensor / `ControlRoom` / state request after SCRAM | Rejected by `ScramEmergencyState.AcceptsTransitionTo` |
-  | 3 | Two requests in one step | Higher `SafetyPriority` wins; ties keep the earlier request |
-  | 4 | Request accepted at request time, but state changed before stage 0 | Re-validated at stage 0; discarded if no longer accepted |
-  | 5 | Rod command after SCRAM (or same step before physics) | `AdjustControlRods` returns `false`; discarded and logged once by the command (not by `Reactor`) as `Command` / `Warning` ("rejected by interlock"), never retried; no physical effect |
-  | 6 | SCRAM pressed while paused (planning mode) | `SimulationFacade.TriggerScram()` (sole caller of `internal` `TriggerScramCommand` ctor) calls `CommandQueue.EnqueueImmediate(cmd)` into committed buffer without touching pending list (ignoring a duplicate SCRAM already in `committedCommands`, no log spam); UI displays "SCRAM queued" via `ShipTelemetryDto.ScramQueued`; executes in stage 1 of first step after resume; not undoable; button always enabled |
-  | 7 | Empty/full command queue or no `Commit` | Does not block SCRAM |
-  | 8 | Dead-end / reset check | Only exit from `ScramEmergencyState` is the owned recovery above; no operator "reset" command in MVP |
-  | 9 | `VoyageOutcomeEvaluator` meltdown counter | Counts core temperature only; unaffected by state changes |
-  | 10 | Save/load | Stores `currentState` and `pendingState` by `GetStateName()`; `Reactor` resolves via injected `IReadOnlyDictionary<string, IReactorState>` (no `switch`) |
-  | 11 | Determinism | Stateless/context-derived states; no clock or `IRandomSource` in transitions |
+  |   #   | Situation                                                          | Result                                                                                                                                                                                                                                                                                                                                                                                                               |
+  | :---: | :----------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  |   1   | Sensor request pending + operator SCRAM in same step               | SCRAM wins; `pendingState` is cleared                                                                                                                                                                                                                                                                                                                                                                                |
+  |   2   | Sensor / `ControlRoom` / state request after SCRAM                 | Rejected by `ScramEmergencyState.AcceptsTransitionTo`                                                                                                                                                                                                                                                                                                                                                                |
+  |   3   | Two requests in one step                                           | Higher `SafetyPriority` wins; ties keep the earlier request                                                                                                                                                                                                                                                                                                                                                          |
+  |   4   | Request accepted at request time, but state changed before stage 0 | Re-validated at stage 0; discarded if no longer accepted                                                                                                                                                                                                                                                                                                                                                             |
+  |   5   | Rod command after SCRAM (or same step before physics)              | `AdjustControlRods` returns `false`; discarded and logged once by the command (not by `Reactor`) as `Command` / `Warning` ("rejected by interlock"), never retried; no physical effect                                                                                                                                                                                                                               |
+  |   6   | SCRAM pressed while paused (planning mode)                         | `SimulationFacade.TriggerScram()` (sole caller of `internal` `TriggerScramCommand` ctor) calls `CommandQueue.EnqueueImmediate(cmd)` into committed buffer without touching pending list (ignoring a duplicate SCRAM already in `committedCommands`, no log spam); UI displays "SCRAM queued" via `ShipTelemetryDto.ScramQueued`; executes in stage 1 of first step after resume; not undoable; button always enabled |
+  |   7   | Empty/full command queue or no `Commit`                            | Does not block SCRAM                                                                                                                                                                                                                                                                                                                                                                                                 |
+  |   8   | Dead-end / reset check                                             | Only exit from `ScramEmergencyState` is the owned recovery above; no operator "reset" command in MVP                                                                                                                                                                                                                                                                                                                 |
+  |   9   | `VoyageOutcomeEvaluator` meltdown counter                          | Counts core temperature only; unaffected by state changes                                                                                                                                                                                                                                                                                                                                                            |
+  |  10   | Save/load                                                          | Stores `currentState` and `pendingState` by `GetStateName()`; `Reactor` resolves via injected `IReadOnlyDictionary<string, IReactorState>` (no `switch`)                                                                                                                                                                                                                                                             |
+  |  11   | Determinism                                                        | Stateless/context-derived states; no clock or `IRandomSource` in transitions                                                                                                                                                                                                                                                                                                                                         |
 
   **Required xUnit Edge-Case Tests:** sensor request pending + SCRAM same step; request after SCRAM rejected; two requests priority/tie; request discarded at stage 0; rod withdraw after SCRAM rejected and logged once; SCRAM in pause leaves two planned commands pending; duplicate SCRAM while paused is de-duplicated (no duplicate command or log spam); SCRAM → Cold → Normal recovery with hysteresis and no flapping; rejected requests unlogged and applied logged once; save/load round-trip of `currentState` and `pendingState` by name.
 * **PL:** Jednolity mechanizm przejść stanów i SCRAM (D20): żądania sensorów/stanów trafiają do `pendingState` i są stosowane w etapie 0 kolejnego kroku, a `TriggerScramCommand` (konstruktor `internal`, przez `EnqueueImmediate` z deduplikacją bez spamu w logach) działa natychmiast w etapie 1 i pozostawia zaplanowane wcześniej komendy jako oczekujące; `IReactorState` ma `SafetyPriority` i `AcceptsTransitionTo`, `ScramEmergency` dopuszcza tylko `ColdShutdown` (plus no-op do siebie), `ColdShutdown` nie przyjmuje `OverheatingAlert` (znane, zaakceptowane ograniczenie — ochroną przed rozruchem jest SCRAM i bezpieczna wartość `StartupPowerThresholdMw`), a zapis/odczyt odtwarza `currentState` i `pendingState` po nazwie.
+
+#### D21. Fuel Hierarchy Contract and Data-Driven Fuel Properties
+*   **Decision:**  `Fuel` exposes `MassKg` (public getter, private setter), `EnrichmentRatio`, and `Consume(massKg)` returning `RadioactiveWaste`, while holding an injected `FuelProperties` record (`SpecificPowerMwPerKg`, `WasteActivityBqPerKg`, `WasteHalfLifeSeconds`). Thermal power and waste differences between `UraniumFuel` and `MOXFuel` come from their injected `FuelProperties` (configured under `uraniumFuel` and `moxFuel` in `data/physics.json` and exposed on `PhysicsConfig` as `UraniumFuel` and `MoxFuel`) and polymorphic `GetThermalPowerMw()` overrides, without `if`/`switch` branching on fuel type. `UraniumFuel` computes `MassKg * SpecificPowerMwPerKg * EnrichmentRatio`, while `MOXFuel` computes `MassKg * SpecificPowerMwPerKg * (EnrichmentRatio + PlutoniumShareRatio)`. `Consume(massKg)` clamps consumption to remaining mass, creates waste with activity `consumedMassKg * WasteActivityBqPerKg` and the configured half-life, and yields zero-mass, zero-activity waste when empty. `RadioactiveWaste.GetRemainingActivity(elapsedSeconds)` decays via `activity * 2^(-elapsedSeconds / halfLifeSeconds)`.
+*   **In plain words:**  All fuel types share the same burnup and waste interface, while their power density, waste radioactivity, and decay half-life come from JSON configuration instead of hardcoded type checks.
+*   **Why:**  Eliminates magic numbers and type switching, satisfies OCP and DIP, keeps units coherent with D2 and configuration centralized per D7, and lets faction factories (D11) differentiate fuel trade-offs cleanly.
+*   **Consequence for code:**  `FuelProperties`, `Fuel`, `UraniumFuel`, `MOXFuel`, and `RadioactiveWaste` live in `BorealIceworks.Core.Fuels` and are reflected in `docs/uml/02_reactor_and_state.puml`. `PhysicsConfigLoader` reports missing, null, invalid, and out-of-range fuel fields as `ConfigurationException` with full dot-delimited field paths (for example `moxFuel.wasteHalfLifeSeconds`).
+*   **PL:**  `Fuel` udostępnia `MassKg`, `EnrichmentRatio` i `Consume` (zwracając `RadioactiveWaste`), a różnice między `UraniumFuel` i `MOXFuel` wynikają z wstrzykiwanego `FuelProperties` (z `data/physics.json`) oraz polimorficznego `GetThermalPowerMw()`, bez `if`/`switch` po typie paliwa.
+
+### D22. Reactor Core Model (Step 2.2)
+- **Decision:** Move xenon poisoning state from `Reactor` to `ReactorCore`, governed by the two-equation iodine/xenon model `dI/dt = (p - I)/tauI` and `dX/dt = (s*I - X*(k + (1-k)*p))/tauX`, where `p` is the fraction of maximum power. Add `XenonBuildupFactor` (`> 1` for MOX) to `FuelProperties`. Introduce `ControlRod.InsertionRatio`, `FuelRod.TemperatureC`, `ReactorCore.XenonRatio`, `ReactorCore.CoreTemperatureC` (maximum temperature across fuel rods), `AdjustControlRods`, and `Tick`. Model fuel burnup by energy output (`EnergyMjPerKg`), accumulate generated `RadioactiveWaste` inside `FuelRod`, and have `UnloadSpentRods` remove rods below the threshold configured in `data/physics.json`. Load moderator efficiencies from `data/physics.json` (`moderator`) into `PhysicsConfig.Moderator : ModeratorProperties`, pass them as `IReadOnlyDictionary<ModeratorType, double>` to `Moderator` (no `if`/`switch` on `ModeratorType`), and apply moderation in `Reactor` (step 3.2).
+- **In plain words:** Xenon buildup belongs inside the reactor core alongside fuel and control rods, using a lightweight iodine-xenon dynamic equation where MOX fuels poison faster. Fuel burns based on energy produced, spent rods are removed below a configurable JSON threshold, and moderator efficiency comes from configuration rather than hardcoded branches.
+- **Why:** Keeps core-level neutronics, xenon dynamics, burnup, and waste ownership encapsulated inside `ReactorCore`/`FuelRod`, aligns with coherent SI units (D2), externalized JSON balance data (D7), and faction fuel trade-offs (D11), and prepares clean integration with `IReactorState` and `Reactor` (D20, step 3.2).
+- **Consequence for code:** Step 2.2 part 1 adds `ModeratorType`, `ModeratorProperties`, `Moderator`, and `ControlRod` in `BorealIceworks.Core.Reactors`, plus `PhysicsConfig.Moderator` and dot-delimited loader validation. `FuelProperties.XenonBuildupFactor`, `FuelRod`, and `ReactorCore` follow in parts 2–3, and `Reactor` applies moderator efficiency in step 3.2.
+- **PL:** Ksenon przechodzi z `Reactor` do `ReactorCore` z modelem `dI/dt = (p - I)/tauI`, `dX/dt = (s*I - X*(k + (1-k)*p))/tauX` (`p` to ułamek mocy maksymalnej), a MOX ma `XenonBuildupFactor > 1` w `FuelProperties`. Nowe składowe to `ControlRod.InsertionRatio`, `FuelRod.TemperatureC`, `ReactorCore.XenonRatio`, `CoreTemperatureC` (najgorętszy pręt), `AdjustControlRods` i `Tick`. Wypalanie liczone jest według energii (`EnergyMjPerKg`), odpad sumuje się w `FuelRod`, `UnloadSpentRods` usuwa pręty poniżej progu z JSON, a sprawność moderatora pochodzi z konfiguracji i będzie stosowana przez `Reactor` (krok 3.2).
 
 ---
 
@@ -214,41 +228,41 @@ This document records the core architectural and design decisions for **Boreal I
 
 All legacy names discovered during documentation audit are mapped to their canonical names below.
 
-| Legacy Name / Concept | Unified Canonical Name | Reason / Reference |
-| :--- | :--- | :--- |
-| `IcebreakerInc` | `BorealIceworks` | Final project and repository branding |
-| `Turn`-based / `ExecuteTurn()` | Real-time fixed-step `Update(realDeltaSeconds)` / internal `Step(fixedDtSeconds)` | D1, D6, D17 |
-| `deadlineTurns` | `deadlineSeconds` | D2 (SI seconds) |
-| `refreezeToleranceTurns` | `refreezeToleranceSeconds` | D2 (SI seconds) |
-| `DecideTurnActions(ship, sector)` | `DecideActions(ship, sector, simTimeSeconds)` | D2, D6, UML alignment |
-| `TurnCommandQueue` / `EnqueueAndExecute` | `CommandQueue` / `Enqueue(cmd)`, `EnqueueImmediate(cmd)`, `CommitPending()`, `UndoLastPending()`, `DrainCommitted()` | D5, D20 |
-| `TelemetryDto` | `ShipTelemetryDto` (immutable record) | D17 |
-| `GetSensorAccuracy` | `GetRadarPrecision` | Matches `IHull` and `RadarFogOfWarProxy` (meters, 1-sigma) |
-| `GetIceBreakingPower` | `GetIceBreakingPowerMw` | D2 (MW suffix) |
-| `*Level` / `*Insertion` | `*Ratio` | Normalized 0..1 naming |
-| `dailySalary` | `salaryCreditsPerSecond` | D2 (SI seconds) |
-| `Update(deltaTime)` | `Update(realDeltaSeconds)` | Clarifies real frame time vs. fixed sim step (D1) |
-| `waterReserveLiters` | `waterReserveKg` | D2 (SI mass in kg) |
-| `windSpeedKnots` | `windSpeedMs` | D2 (SI speed in m/s) |
-| `requiredDistanceKm` | `requiredDistanceMeters` | D2 (SI length in m) |
-| `requiredEnergyMwh` | `requiredEnergyMj` | D2 (SI energy in MJ = MW × s) |
-| `halfLifeYears` | `halfLifeSeconds` | D2 (SI time in s) |
-| `IIceSectorData` methods | `GetEstimatedIceThickness()`, `GetUncertaintyMargin()`, `GetTerrain()` | Canonical UML contract |
-| `ISensorObserver` method | `Update(Sensor sensor)` | Canonical UML contract |
-| Public `List<T>` return types | `IReadOnlyList<T>` | Encapsulation rule |
+| Legacy Name / Concept                    | Unified Canonical Name                                                                                               | Reason / Reference                                         |
+| :--------------------------------------- | :------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------- |
+| `IcebreakerInc`                          | `BorealIceworks`                                                                                                     | Final project and repository branding                      |
+| `Turn`-based / `ExecuteTurn()`           | Real-time fixed-step `Update(realDeltaSeconds)` / internal `Step(fixedDtSeconds)`                                    | D1, D6, D17                                                |
+| `deadlineTurns`                          | `deadlineSeconds`                                                                                                    | D2 (SI seconds)                                            |
+| `refreezeToleranceTurns`                 | `refreezeToleranceSeconds`                                                                                           | D2 (SI seconds)                                            |
+| `DecideTurnActions(ship, sector)`        | `DecideActions(ship, sector, simTimeSeconds)`                                                                        | D2, D6, UML alignment                                      |
+| `TurnCommandQueue` / `EnqueueAndExecute` | `CommandQueue` / `Enqueue(cmd)`, `EnqueueImmediate(cmd)`, `CommitPending()`, `UndoLastPending()`, `DrainCommitted()` | D5, D20                                                    |
+| `TelemetryDto`                           | `ShipTelemetryDto` (immutable record)                                                                                | D17                                                        |
+| `GetSensorAccuracy`                      | `GetRadarPrecision`                                                                                                  | Matches `IHull` and `RadarFogOfWarProxy` (meters, 1-sigma) |
+| `GetIceBreakingPower`                    | `GetIceBreakingPowerMw`                                                                                              | D2 (MW suffix)                                             |
+| `*Level` / `*Insertion`                  | `*Ratio`                                                                                                             | Normalized 0..1 naming                                     |
+| `dailySalary`                            | `salaryCreditsPerSecond`                                                                                             | D2 (SI seconds)                                            |
+| `Update(deltaTime)`                      | `Update(realDeltaSeconds)`                                                                                           | Clarifies real frame time vs. fixed sim step (D1)          |
+| `waterReserveLiters`                     | `waterReserveKg`                                                                                                     | D2 (SI mass in kg)                                         |
+| `windSpeedKnots`                         | `windSpeedMs`                                                                                                        | D2 (SI speed in m/s)                                       |
+| `requiredDistanceKm`                     | `requiredDistanceMeters`                                                                                             | D2 (SI length in m)                                        |
+| `requiredEnergyMwh`                      | `requiredEnergyMj`                                                                                                   | D2 (SI energy in MJ = MW × s)                              |
+| `halfLifeYears`                          | `halfLifeSeconds`                                                                                                    | D2 (SI time in s)                                          |
+| `IIceSectorData` methods                 | `GetEstimatedIceThickness()`, `GetUncertaintyMargin()`, `GetTerrain()`                                               | Canonical UML contract                                     |
+| `ISensorObserver` method                 | `Update(Sensor sensor)`                                                                                              | Canonical UML contract                                     |
+| Public `List<T>` return types            | `IReadOnlyList<T>`                                                                                                   | Encapsulation rule                                         |
 
 ---
 
 ## Complete Design Pattern Inventory (9 Patterns)
 
-| # | Pattern | Primary Interface / Class | UML Diagram |
-| :--- | :--- | :--- | :--- |
-| 1 | **State** *(Primary)* | `IReactorState` | `02_reactor_and_state.puml` |
-| 2 | **Observer** | `Sensor`, `ISensorObserver`, `AlarmSystem`, `BlackBoxLogger` | `02_reactor_and_state.puml` |
-| 3 | **Facade** | `SimulationFacade` | `01_architecture_overview.puml` |
-| 4 | **Command** | `IControlCommand`, `CommandQueue` | `03_ship_ice_emergencies.puml` |
-| 5 | **Decorator** | `IHull`, `HullDecorator` | `03_ship_ice_emergencies.puml` |
-| 6 | **Proxy** | `IIceSectorData`, `RadarFogOfWarProxy` | `03_ship_ice_emergencies.puml` |
-| 7 | **Strategy** | `IShipController` | `04_world_factions_fleet.puml` |
-| 8 | **Abstract Factory** | `IFactionMissionFactory` | `04_world_factions_fleet.puml` |
-| 9 | **Composite** | `IPowerConsumer`, `PowerSubsystemGroup` | `05_power_grid_composite.puml` |
+| #    | Pattern               | Primary Interface / Class                                    | UML Diagram                     |
+| :--- | :-------------------- | :----------------------------------------------------------- | :------------------------------ |
+| 1    | **State** *(Primary)* | `IReactorState`                                              | `02_reactor_and_state.puml`     |
+| 2    | **Observer**          | `Sensor`, `ISensorObserver`, `AlarmSystem`, `BlackBoxLogger` | `02_reactor_and_state.puml`     |
+| 3    | **Facade**            | `SimulationFacade`                                           | `01_architecture_overview.puml` |
+| 4    | **Command**           | `IControlCommand`, `CommandQueue`                            | `03_ship_ice_emergencies.puml`  |
+| 5    | **Decorator**         | `IHull`, `HullDecorator`                                     | `03_ship_ice_emergencies.puml`  |
+| 6    | **Proxy**             | `IIceSectorData`, `RadarFogOfWarProxy`                       | `03_ship_ice_emergencies.puml`  |
+| 7    | **Strategy**          | `IShipController`                                            | `04_world_factions_fleet.puml`  |
+| 8    | **Abstract Factory**  | `IFactionMissionFactory`                                     | `04_world_factions_fleet.puml`  |
+| 9    | **Composite**         | `IPowerConsumer`, `PowerSubsystemGroup`                      | `05_power_grid_composite.puml`  |

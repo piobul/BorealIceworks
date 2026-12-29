@@ -8,5 +8,38 @@
     "overheatClearTemperatureC": 350.0,
     "frozenThawTemperatureC": 5.0,
     "meltdownTemperatureC": 800.0,
-    "meltdownDurationSeconds": 60.0
+    "meltdownDurationSeconds": 60.0,
+    "uraniumFuel": {
+        "specificPowerMwPerKg": 4.0,
+        "wasteActivityBqPerKg": 1.0e13,
+        "wasteHalfLifeSeconds": 9.5e8,
+        "energyMjPerKg": 1.0e6,
+        "xenonBuildupFactor": 1.0
+    },
+    "moxFuel": {
+        "specificPowerMwPerKg": 4.0,
+        "wasteActivityBqPerKg": 3.0e13,
+        "wasteHalfLifeSeconds": 1.5e9,
+        "energyMjPerKg": 1.0e6,
+        "xenonBuildupFactor": 1.3
+    },
+    "moderator": {
+        "lightWaterEfficiency": 1.0,
+        "heavyWaterEfficiency": 0.95,
+        "graphiteEfficiency": 0.9
+    },
+    "fuelRod": {
+        "heatCapacityMjPerC": 5.0,
+        "initialTemperatureC": 20.0,
+        "minTemperatureC": -50.0,
+        "maxTemperatureC": 3000.0
+    },
+    "reactorCore": {
+        "iodineTauSeconds": 3600.0,
+        "xenonTauSeconds": 5400.0,
+        "xenonSourceRatio": 0.5,
+        "xenonBurnoffBaseRatio": 0.3,
+        "xenonMaxPowerPenalty": 0.6,
+        "spentFuelRatio": 0.05
+    }
 }

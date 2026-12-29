@@ -1,9 +1,11 @@
 using System.Text.Json;
+using BorealIceworks.Core.Fuels;
+using BorealIceworks.Core.Reactors;
 
 namespace BorealIceworks.Core.Configuration;
 
 /// <summary>
-/// Parses and loads <see cref="PhysicsConfig"/> instances from camelCase JSON using <see cref="System.Text.Json"/> (D7).
+/// Parses and loads <see cref="PhysicsConfig"/> instances from camelCase JSON using <see cref="System.Text.Json"/> (D7, D21, D22).
 /// </summary>
 public static class PhysicsConfigLoader
 {
@@ -41,6 +43,11 @@ public static class PhysicsConfigLoader
         double frozenThawTemperatureC = GetRequiredDouble(root, "frozenThawTemperatureC");
         double meltdownTemperatureC = GetRequiredDouble(root, "meltdownTemperatureC");
         double meltdownDurationSeconds = GetRequiredDouble(root, "meltdownDurationSeconds");
+        FuelProperties uraniumFuel = GetRequiredFuelProperties(root, "uraniumFuel");
+        FuelProperties moxFuel = GetRequiredFuelProperties(root, "moxFuel");
+        ModeratorProperties moderator = GetRequiredModeratorProperties(root, "moderator");
+        FuelRodProperties fuelRod = GetRequiredFuelRodProperties(root, "fuelRod");
+        ReactorCoreProperties reactorCore = GetRequiredReactorCoreProperties(root, "reactorCore");
 
         try
         {
@@ -54,7 +61,12 @@ public static class PhysicsConfigLoader
                 overheatClearTemperatureC,
                 frozenThawTemperatureC,
                 meltdownTemperatureC,
-                meltdownDurationSeconds);
+                meltdownDurationSeconds,
+                uraniumFuel,
+                moxFuel,
+                moderator,
+                fuelRod,
+                reactorCore);
         }
         catch (ArgumentException ex)
         {
@@ -105,21 +117,143 @@ public static class PhysicsConfigLoader
         }
     }
 
-    private static double GetRequiredDouble(JsonElement root, string propertyName)
+    private static FuelProperties GetRequiredFuelProperties(JsonElement root, string objectName)
     {
-        if (!root.TryGetProperty(propertyName, out JsonElement element))
+        JsonElement element = GetRequiredObject(root, objectName);
+
+        double specificPowerMwPerKg = GetRequiredDouble(element, "specificPowerMwPerKg", objectName);
+        double wasteActivityBqPerKg = GetRequiredDouble(element, "wasteActivityBqPerKg", objectName);
+        double wasteHalfLifeSeconds = GetRequiredDouble(element, "wasteHalfLifeSeconds", objectName);
+        double energyMjPerKg = GetRequiredDouble(element, "energyMjPerKg", objectName);
+        double xenonBuildupFactor = GetRequiredDouble(element, "xenonBuildupFactor", objectName);
+
+        try
         {
-            throw new ConfigurationException($"Missing required configuration field '{propertyName}'.");
+            return new FuelProperties(
+                specificPowerMwPerKg,
+                wasteActivityBqPerKg,
+                wasteHalfLifeSeconds,
+                energyMjPerKg,
+                xenonBuildupFactor);
+        }
+        catch (ArgumentException ex)
+        {
+            string fieldPath = string.IsNullOrEmpty(ex.ParamName) ? objectName : $"{objectName}.{ex.ParamName}";
+            throw new ConfigurationException($"Invalid physics configuration field '{fieldPath}': {ex.Message}", ex);
+        }
+    }
+
+    private static ModeratorProperties GetRequiredModeratorProperties(JsonElement root, string objectName)
+    {
+        JsonElement element = GetRequiredObject(root, objectName);
+
+        double lightWaterEfficiency = GetRequiredDouble(element, "lightWaterEfficiency", objectName);
+        double heavyWaterEfficiency = GetRequiredDouble(element, "heavyWaterEfficiency", objectName);
+        double graphiteEfficiency = GetRequiredDouble(element, "graphiteEfficiency", objectName);
+
+        try
+        {
+            return new ModeratorProperties(
+                lightWaterEfficiency,
+                heavyWaterEfficiency,
+                graphiteEfficiency);
+        }
+        catch (ArgumentException ex)
+        {
+            string fieldPath = string.IsNullOrEmpty(ex.ParamName) ? objectName : $"{objectName}.{ex.ParamName}";
+            throw new ConfigurationException($"Invalid physics configuration field '{fieldPath}': {ex.Message}", ex);
+        }
+    }
+
+    private static FuelRodProperties GetRequiredFuelRodProperties(JsonElement root, string objectName)
+    {
+        JsonElement element = GetRequiredObject(root, objectName);
+
+        double heatCapacityMjPerC = GetRequiredDouble(element, "heatCapacityMjPerC", objectName);
+        double initialTemperatureC = GetRequiredDouble(element, "initialTemperatureC", objectName);
+        double minTemperatureC = GetRequiredDouble(element, "minTemperatureC", objectName);
+        double maxTemperatureC = GetRequiredDouble(element, "maxTemperatureC", objectName);
+
+        try
+        {
+            return new FuelRodProperties(
+                heatCapacityMjPerC,
+                initialTemperatureC,
+                minTemperatureC,
+                maxTemperatureC);
+        }
+        catch (ArgumentException ex)
+        {
+            string fieldPath = string.IsNullOrEmpty(ex.ParamName) ? objectName : $"{objectName}.{ex.ParamName}";
+            throw new ConfigurationException($"Invalid physics configuration field '{fieldPath}': {ex.Message}", ex);
+        }
+    }
+
+    private static ReactorCoreProperties GetRequiredReactorCoreProperties(JsonElement root, string objectName)
+    {
+        JsonElement element = GetRequiredObject(root, objectName);
+
+        double iodineTauSeconds = GetRequiredDouble(element, "iodineTauSeconds", objectName);
+        double xenonTauSeconds = GetRequiredDouble(element, "xenonTauSeconds", objectName);
+        double xenonSourceRatio = GetRequiredDouble(element, "xenonSourceRatio", objectName);
+        double xenonBurnoffBaseRatio = GetRequiredDouble(element, "xenonBurnoffBaseRatio", objectName);
+        double xenonMaxPowerPenalty = GetRequiredDouble(element, "xenonMaxPowerPenalty", objectName);
+        double spentFuelRatio = GetRequiredDouble(element, "spentFuelRatio", objectName);
+
+        try
+        {
+            return new ReactorCoreProperties(
+                iodineTauSeconds,
+                xenonTauSeconds,
+                xenonSourceRatio,
+                xenonBurnoffBaseRatio,
+                xenonMaxPowerPenalty,
+                spentFuelRatio);
+        }
+        catch (ArgumentException ex)
+        {
+            string fieldPath = string.IsNullOrEmpty(ex.ParamName) ? objectName : $"{objectName}.{ex.ParamName}";
+            throw new ConfigurationException($"Invalid physics configuration field '{fieldPath}': {ex.Message}", ex);
+        }
+    }
+
+    private static JsonElement GetRequiredObject(JsonElement root, string objectName)
+    {
+        if (!root.TryGetProperty(objectName, out JsonElement element))
+        {
+            throw new ConfigurationException($"Missing required configuration field '{objectName}'.");
         }
 
         if (element.ValueKind == JsonValueKind.Null)
         {
-            throw new ConfigurationException($"Configuration field '{propertyName}' must not be null.");
+            throw new ConfigurationException($"Configuration field '{objectName}' must not be null.");
+        }
+
+        if (element.ValueKind != JsonValueKind.Object)
+        {
+            throw new ConfigurationException($"Configuration field '{objectName}' must be an object.");
+        }
+
+        return element;
+    }
+
+    private static double GetRequiredDouble(JsonElement parent, string propertyName, string? prefix = null)
+    {
+        string fieldPath = prefix is null ? propertyName : $"{prefix}.{propertyName}";
+
+        if (!parent.TryGetProperty(propertyName, out JsonElement element))
+        {
+            throw new ConfigurationException($"Missing required configuration field '{fieldPath}'.");
+        }
+
+        if (element.ValueKind == JsonValueKind.Null)
+        {
+            throw new ConfigurationException($"Configuration field '{fieldPath}' must not be null.");
         }
 
         if (element.ValueKind != JsonValueKind.Number || !element.TryGetDouble(out double value))
         {
-            throw new ConfigurationException($"Configuration field '{propertyName}' must be a valid number.");
+            throw new ConfigurationException($"Configuration field '{fieldPath}' must be a valid number.");
         }
 
         return value;

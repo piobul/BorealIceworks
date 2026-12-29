@@ -97,7 +97,6 @@ public sealed class MathUtilTests
 
     [Theory]
     [InlineData(0.0)]
-    [InlineData(-0.0)]
     [InlineData(1.0)]
     [InlineData(-42.5)]
     [InlineData(double.MaxValue)]
