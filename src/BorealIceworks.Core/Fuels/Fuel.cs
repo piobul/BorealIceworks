@@ -1,7 +1,7 @@
 namespace BorealIceworks.Core.Fuels;
 
 /// <summary>
-/// Base abstraction for nuclear fuel batches supporting burnup and radioactive waste generation (D2, D11, D21).
+/// Base abstraction for nuclear fuel batches supporting burnup and radioactive waste generation (D2, D11, D21, D22).
 /// </summary>
 public abstract class Fuel
 {
@@ -37,6 +37,7 @@ public abstract class Fuel
         ArgumentNullException.ThrowIfNull(properties);
 
         MassKg = massKg;
+        InitialMassKg = massKg;
         EnrichmentRatio = enrichmentRatio;
         Properties = properties;
     }
@@ -47,6 +48,16 @@ public abstract class Fuel
     public double MassKg { get; private set; }
 
     /// <summary>
+    /// Gets the initial fuel mass in kilograms.
+    /// </summary>
+    public double InitialMassKg { get; }
+
+    /// <summary>
+    /// Gets a value indicating whether the fuel batch is fully depleted (<see cref="MassKg"/> is less than or equal to zero).
+    /// </summary>
+    public bool IsDepleted => MassKg <= 0.0;
+
+    /// <summary>
     /// Gets the fissile uranium enrichment ratio in the interval (0, 1].
     /// </summary>
     public double EnrichmentRatio { get; }
@@ -55,6 +66,11 @@ public abstract class Fuel
     /// Gets the injected physical properties of this fuel.
     /// </summary>
     protected FuelProperties Properties { get; }
+
+    /// <summary>
+    /// Gets the thermal energy released per kilogram of consumed fuel, in megajoules per kilogram.
+    /// </summary>
+    protected internal double EnergyMjPerKg => Properties.EnergyMjPerKg;
 
     /// <summary>
     /// Computes the current unmoderated thermal power output of the remaining fuel mass, in megawatts (MWt).

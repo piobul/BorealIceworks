@@ -21,8 +21,8 @@ public sealed record PhysicsConfig
     /// <param name="frozenThawTemperatureC">The secondary loop temperature threshold in degrees Celsius above which a frozen loop thaws (D20).</param>
     /// <param name="meltdownTemperatureC">The core temperature threshold in degrees Celsius initiating meltdown progression.</param>
     /// <param name="meltdownDurationSeconds">The duration in simulation seconds above meltdown temperature before meltdown occurs (D8).</param>
-    /// <param name="uraniumFuel">The physical properties for uranium fuel (D11, D21).</param>
-    /// <param name="moxFuel">The physical properties for MOX fuel (D11, D21).</param>
+    /// <param name="uraniumFuel">The physical properties for uranium fuel (D11, D21, D22).</param>
+    /// <param name="moxFuel">The physical properties for MOX fuel (D11, D21, D22).</param>
     /// <param name="moderator">The neutron moderation efficiencies by moderator type (D22).</param>
     /// <exception cref="ArgumentOutOfRangeException">
     /// Thrown when any floating-point value is <see cref="double.NaN"/> or infinite;
@@ -119,11 +119,15 @@ public sealed record PhysicsConfig
         new FuelProperties(
             PhysicsConstants.UraniumSpecificPowerMwPerKg,
             PhysicsConstants.UraniumWasteActivityBqPerKg,
-            PhysicsConstants.UraniumWasteHalfLifeSeconds),
+            PhysicsConstants.UraniumWasteHalfLifeSeconds,
+            PhysicsConstants.UraniumEnergyMjPerKg,
+            PhysicsConstants.UraniumXenonBuildupFactor),
         new FuelProperties(
             PhysicsConstants.MoxSpecificPowerMwPerKg,
             PhysicsConstants.MoxWasteActivityBqPerKg,
-            PhysicsConstants.MoxWasteHalfLifeSeconds),
+            PhysicsConstants.MoxWasteHalfLifeSeconds,
+            PhysicsConstants.MoxEnergyMjPerKg,
+            PhysicsConstants.MoxXenonBuildupFactor),
         new ModeratorProperties(
             PhysicsConstants.ModeratorLightWaterEfficiency,
             PhysicsConstants.ModeratorHeavyWaterEfficiency,
@@ -180,12 +184,12 @@ public sealed record PhysicsConfig
     public double MeltdownDurationSeconds { get; }
 
     /// <summary>
-    /// Gets the physical properties for uranium fuel (D11, D21).
+    /// Gets the physical properties for uranium fuel (D11, D21, D22).
     /// </summary>
     public FuelProperties UraniumFuel { get; }
 
     /// <summary>
-    /// Gets the physical properties for MOX fuel (D11, D21).
+    /// Gets the physical properties for MOX fuel (D11, D21, D22).
     /// </summary>
     public FuelProperties MoxFuel { get; }
 

@@ -71,6 +71,16 @@ public static class PhysicsConstants
     public const double UraniumWasteHalfLifeSeconds = 9.5e8;
 
     /// <summary>
+    /// Default thermal energy released per kilogram of consumed uranium fuel, in megajoules per kilogram (D22).
+    /// </summary>
+    public const double UraniumEnergyMjPerKg = 1.0e6;
+
+    /// <summary>
+    /// Default xenon poisoning buildup multiplier for uranium fuel (D22).
+    /// </summary>
+    public const double UraniumXenonBuildupFactor = 1.0;
+
+    /// <summary>
     /// Default specific thermal power for MOX fuel per kilogram of fissile material, in megawatts per kilogram (D21).
     /// </summary>
     public const double MoxSpecificPowerMwPerKg = 4.0;
@@ -84,6 +94,16 @@ public static class PhysicsConstants
     /// Default radioactive half-life of spent MOX fuel waste, in simulation seconds (D21).
     /// </summary>
     public const double MoxWasteHalfLifeSeconds = 1.5e9;
+
+    /// <summary>
+    /// Default thermal energy released per kilogram of consumed MOX fuel, in megajoules per kilogram (D22).
+    /// </summary>
+    public const double MoxEnergyMjPerKg = 1.0e6;
+
+    /// <summary>
+    /// Default xenon poisoning buildup multiplier for MOX fuel (D22).
+    /// </summary>
+    public const double MoxXenonBuildupFactor = 1.3;
 
     /// <summary>
     /// Default neutron moderation efficiency for light water moderators in the interval (0, 1] (D22).

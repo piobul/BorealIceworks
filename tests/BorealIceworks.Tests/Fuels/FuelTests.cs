@@ -17,8 +17,11 @@ public sealed class FuelTests
         RadioactiveWaste waste = fuel.Consume(100.0);
 
         // Assert
+        Assert.Equal(25.0, fuel.InitialMassKg);
         Assert.Equal(0.0, fuel.MassKg);
+        Assert.True(fuel.IsDepleted);
         Assert.Equal(25.0, waste.MassKg);
+        Assert.Equal(25.0 * properties.WasteActivityBqPerKg, waste.InitialActivityBq);
         Assert.Equal(25.0 * properties.WasteActivityBqPerKg, waste.GetRemainingActivity(0.0));
         Assert.Equal(
             25.0 * properties.WasteActivityBqPerKg * 0.5,
@@ -37,8 +40,11 @@ public sealed class FuelTests
         RadioactiveWaste waste = fuel.Consume(10.0);
 
         // Assert
+        Assert.Equal(0.0, fuel.InitialMassKg);
         Assert.Equal(0.0, fuel.MassKg);
+        Assert.True(fuel.IsDepleted);
         Assert.Equal(0.0, waste.MassKg);
+        Assert.Equal(0.0, waste.InitialActivityBq);
         Assert.Equal(0.0, waste.GetRemainingActivity(0.0));
     }
 
@@ -120,6 +126,14 @@ public sealed class FuelTests
     [InlineData("FuelProperties_ZeroHalfLife")]
     [InlineData("FuelProperties_NegativeHalfLife")]
     [InlineData("FuelProperties_InfinityHalfLife")]
+    [InlineData("FuelProperties_ZeroEnergyMjPerKg")]
+    [InlineData("FuelProperties_NegativeEnergyMjPerKg")]
+    [InlineData("FuelProperties_NaNEnergyMjPerKg")]
+    [InlineData("FuelProperties_InfinityEnergyMjPerKg")]
+    [InlineData("FuelProperties_ZeroXenonBuildupFactor")]
+    [InlineData("FuelProperties_NegativeXenonBuildupFactor")]
+    [InlineData("FuelProperties_NaNXenonBuildupFactor")]
+    [InlineData("FuelProperties_InfinityXenonBuildupFactor")]
     [InlineData("Uranium_NegativeMass")]
     [InlineData("Uranium_NaNMass")]
     [InlineData("Uranium_InfinityMass")]
@@ -153,15 +167,23 @@ public sealed class FuelTests
         // Act
         Exception? exception = caseName switch
         {
-            "FuelProperties_ZeroSpecificPower" => Record.Exception(() => new FuelProperties(0.0, 1.0, 1.0)),
-            "FuelProperties_NegativeSpecificPower" => Record.Exception(() => new FuelProperties(-1.0, 1.0, 1.0)),
-            "FuelProperties_NaNSpecificPower" => Record.Exception(() => new FuelProperties(double.NaN, 1.0, 1.0)),
-            "FuelProperties_InfinitySpecificPower" => Record.Exception(() => new FuelProperties(double.PositiveInfinity, 1.0, 1.0)),
-            "FuelProperties_NegativeWasteActivity" => Record.Exception(() => new FuelProperties(1.0, -0.1, 1.0)),
-            "FuelProperties_NaNWasteActivity" => Record.Exception(() => new FuelProperties(1.0, double.NaN, 1.0)),
-            "FuelProperties_ZeroHalfLife" => Record.Exception(() => new FuelProperties(1.0, 1.0, 0.0)),
-            "FuelProperties_NegativeHalfLife" => Record.Exception(() => new FuelProperties(1.0, 1.0, -1.0)),
-            "FuelProperties_InfinityHalfLife" => Record.Exception(() => new FuelProperties(1.0, 1.0, double.PositiveInfinity)),
+            "FuelProperties_ZeroSpecificPower" => Record.Exception(() => new FuelProperties(0.0, 1.0, 1.0, 1.0e6, 1.0)),
+            "FuelProperties_NegativeSpecificPower" => Record.Exception(() => new FuelProperties(-1.0, 1.0, 1.0, 1.0e6, 1.0)),
+            "FuelProperties_NaNSpecificPower" => Record.Exception(() => new FuelProperties(double.NaN, 1.0, 1.0, 1.0e6, 1.0)),
+            "FuelProperties_InfinitySpecificPower" => Record.Exception(() => new FuelProperties(double.PositiveInfinity, 1.0, 1.0, 1.0e6, 1.0)),
+            "FuelProperties_NegativeWasteActivity" => Record.Exception(() => new FuelProperties(1.0, -0.1, 1.0, 1.0e6, 1.0)),
+            "FuelProperties_NaNWasteActivity" => Record.Exception(() => new FuelProperties(1.0, double.NaN, 1.0, 1.0e6, 1.0)),
+            "FuelProperties_ZeroHalfLife" => Record.Exception(() => new FuelProperties(1.0, 1.0, 0.0, 1.0e6, 1.0)),
+            "FuelProperties_NegativeHalfLife" => Record.Exception(() => new FuelProperties(1.0, 1.0, -1.0, 1.0e6, 1.0)),
+            "FuelProperties_InfinityHalfLife" => Record.Exception(() => new FuelProperties(1.0, 1.0, double.PositiveInfinity, 1.0e6, 1.0)),
+            "FuelProperties_ZeroEnergyMjPerKg" => Record.Exception(() => new FuelProperties(1.0, 1.0, 1.0, 0.0, 1.0)),
+            "FuelProperties_NegativeEnergyMjPerKg" => Record.Exception(() => new FuelProperties(1.0, 1.0, 1.0, -1.0, 1.0)),
+            "FuelProperties_NaNEnergyMjPerKg" => Record.Exception(() => new FuelProperties(1.0, 1.0, 1.0, double.NaN, 1.0)),
+            "FuelProperties_InfinityEnergyMjPerKg" => Record.Exception(() => new FuelProperties(1.0, 1.0, 1.0, double.PositiveInfinity, 1.0)),
+            "FuelProperties_ZeroXenonBuildupFactor" => Record.Exception(() => new FuelProperties(1.0, 1.0, 1.0, 1.0e6, 0.0)),
+            "FuelProperties_NegativeXenonBuildupFactor" => Record.Exception(() => new FuelProperties(1.0, 1.0, 1.0, 1.0e6, -1.0)),
+            "FuelProperties_NaNXenonBuildupFactor" => Record.Exception(() => new FuelProperties(1.0, 1.0, 1.0, 1.0e6, double.NaN)),
+            "FuelProperties_InfinityXenonBuildupFactor" => Record.Exception(() => new FuelProperties(1.0, 1.0, 1.0, 1.0e6, double.PositiveInfinity)),
             "Uranium_NegativeMass" => Record.Exception(() => new UraniumFuel(-1.0, 0.04, "LEU", validProps)),
             "Uranium_NaNMass" => Record.Exception(() => new UraniumFuel(double.NaN, 0.04, "LEU", validProps)),
             "Uranium_InfinityMass" => Record.Exception(() => new UraniumFuel(double.PositiveInfinity, 0.04, "LEU", validProps)),

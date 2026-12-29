@@ -24,12 +24,16 @@ public sealed class PhysicsConfigLoaderTests
             "uraniumFuel": {
                 "specificPowerMwPerKg": 3.5,
                 "wasteActivityBqPerKg": 1.2e13,
-                "wasteHalfLifeSeconds": 9.0e8
+                "wasteHalfLifeSeconds": 9.0e8,
+                "energyMjPerKg": 9.0e5,
+                "xenonBuildupFactor": 1.1
             },
             "moxFuel": {
                 "specificPowerMwPerKg": 4.5,
                 "wasteActivityBqPerKg": 3.4e13,
-                "wasteHalfLifeSeconds": 1.8e9
+                "wasteHalfLifeSeconds": 1.8e9,
+                "energyMjPerKg": 1.2e6,
+                "xenonBuildupFactor": 1.4
             },
             "moderator": {
                 "lightWaterEfficiency": 0.98,
@@ -44,8 +48,8 @@ public sealed class PhysicsConfigLoaderTests
     {
         // Arrange
         const string json = ValidJson;
-        var expectedUranium = new FuelProperties(3.5, 1.2e13, 9.0e8);
-        var expectedMox = new FuelProperties(4.5, 3.4e13, 1.8e9);
+        var expectedUranium = new FuelProperties(3.5, 1.2e13, 9.0e8, 9.0e5, 1.1);
+        var expectedMox = new FuelProperties(4.5, 3.4e13, 1.8e9, 1.2e6, 1.4);
         var expectedModerator = new ModeratorProperties(0.98, 0.92, 0.85);
 
         // Act
@@ -103,9 +107,13 @@ public sealed class PhysicsConfigLoaderTests
     [InlineData("uraniumFuel", "specificPowerMwPerKg")]
     [InlineData("uraniumFuel", "wasteActivityBqPerKg")]
     [InlineData("uraniumFuel", "wasteHalfLifeSeconds")]
+    [InlineData("uraniumFuel", "energyMjPerKg")]
+    [InlineData("uraniumFuel", "xenonBuildupFactor")]
     [InlineData("moxFuel", "specificPowerMwPerKg")]
     [InlineData("moxFuel", "wasteActivityBqPerKg")]
     [InlineData("moxFuel", "wasteHalfLifeSeconds")]
+    [InlineData("moxFuel", "energyMjPerKg")]
+    [InlineData("moxFuel", "xenonBuildupFactor")]
     public void Parse_MissingFuelField_ThrowsWithFieldPath(string fuelObjectName, string missingField)
     {
         // Arrange
@@ -185,8 +193,12 @@ public sealed class PhysicsConfigLoaderTests
 
     [Theory]
     [InlineData("uraniumFuel", "specificPowerMwPerKg", "0.0")]
+    [InlineData("uraniumFuel", "energyMjPerKg", "0.0")]
+    [InlineData("uraniumFuel", "xenonBuildupFactor", "-0.5")]
     [InlineData("moxFuel", "wasteActivityBqPerKg", "-1.0")]
     [InlineData("moxFuel", "wasteHalfLifeSeconds", "0.0")]
+    [InlineData("moxFuel", "energyMjPerKg", "-1.0")]
+    [InlineData("moxFuel", "xenonBuildupFactor", "0.0")]
     public void Parse_OutOfRangeFuelField_ThrowsWithFieldPath(
         string fuelObjectName,
         string fieldName,

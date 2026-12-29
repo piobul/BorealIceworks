@@ -5,7 +5,6 @@ namespace BorealIceworks.Core.Fuels;
 /// </summary>
 public sealed class RadioactiveWaste
 {
-    private readonly double _activityBq;
     private readonly double _halfLifeSeconds;
 
     /// <summary>
@@ -46,7 +45,7 @@ public sealed class RadioactiveWaste
         }
 
         MassKg = massKg;
-        _activityBq = activityBq;
+        InitialActivityBq = activityBq;
         _halfLifeSeconds = halfLifeSeconds;
     }
 
@@ -54,6 +53,16 @@ public sealed class RadioactiveWaste
     /// Gets the waste mass in kilograms.
     /// </summary>
     public double MassKg { get; }
+
+    /// <summary>
+    /// Gets the initial radioactivity in becquerels.
+    /// </summary>
+    public double InitialActivityBq { get; }
+
+    /// <summary>
+    /// Gets the radioactive half-life in simulation seconds for internal waste accumulation.
+    /// </summary>
+    internal double HalfLifeSeconds => _halfLifeSeconds;
 
     /// <summary>
     /// Calculates the remaining radioactivity in becquerels after <paramref name="elapsedSeconds"/> simulation seconds.
@@ -73,6 +82,6 @@ public sealed class RadioactiveWaste
                 "Elapsed time must be a finite, non-negative number.");
         }
 
-        return _activityBq * Math.Pow(2.0, -elapsedSeconds / _halfLifeSeconds);
+        return InitialActivityBq * Math.Pow(2.0, -elapsedSeconds / _halfLifeSeconds);
     }
 }

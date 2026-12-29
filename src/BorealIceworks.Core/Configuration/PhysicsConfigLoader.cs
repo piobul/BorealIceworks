@@ -115,28 +115,22 @@ public static class PhysicsConfigLoader
 
     private static FuelProperties GetRequiredFuelProperties(JsonElement root, string objectName)
     {
-        if (!root.TryGetProperty(objectName, out JsonElement element))
-        {
-            throw new ConfigurationException($"Missing required configuration field '{objectName}'.");
-        }
-
-        if (element.ValueKind == JsonValueKind.Null)
-        {
-            throw new ConfigurationException($"Configuration field '{objectName}' must not be null.");
-        }
-
-        if (element.ValueKind != JsonValueKind.Object)
-        {
-            throw new ConfigurationException($"Configuration field '{objectName}' must be an object.");
-        }
+        JsonElement element = GetRequiredObject(root, objectName);
 
         double specificPowerMwPerKg = GetRequiredDouble(element, "specificPowerMwPerKg", objectName);
         double wasteActivityBqPerKg = GetRequiredDouble(element, "wasteActivityBqPerKg", objectName);
         double wasteHalfLifeSeconds = GetRequiredDouble(element, "wasteHalfLifeSeconds", objectName);
+        double energyMjPerKg = GetRequiredDouble(element, "energyMjPerKg", objectName);
+        double xenonBuildupFactor = GetRequiredDouble(element, "xenonBuildupFactor", objectName);
 
         try
         {
-            return new FuelProperties(specificPowerMwPerKg, wasteActivityBqPerKg, wasteHalfLifeSeconds);
+            return new FuelProperties(
+                specificPowerMwPerKg,
+                wasteActivityBqPerKg,
+                wasteHalfLifeSeconds,
+                energyMjPerKg,
+                xenonBuildupFactor);
         }
         catch (ArgumentException ex)
         {
@@ -146,6 +140,28 @@ public static class PhysicsConfigLoader
     }
 
     private static ModeratorProperties GetRequiredModeratorProperties(JsonElement root, string objectName)
+    {
+        JsonElement element = GetRequiredObject(root, objectName);
+
+        double lightWaterEfficiency = GetRequiredDouble(element, "lightWaterEfficiency", objectName);
+        double heavyWaterEfficiency = GetRequiredDouble(element, "heavyWaterEfficiency", objectName);
+        double graphiteEfficiency = GetRequiredDouble(element, "graphiteEfficiency", objectName);
+
+        try
+        {
+            return new ModeratorProperties(
+                lightWaterEfficiency,
+                heavyWaterEfficiency,
+                graphiteEfficiency);
+        }
+        catch (ArgumentException ex)
+        {
+            string fieldPath = string.IsNullOrEmpty(ex.ParamName) ? objectName : $"{objectName}.{ex.ParamName}";
+            throw new ConfigurationException($"Invalid physics configuration field '{fieldPath}': {ex.Message}", ex);
+        }
+    }
+
+    private static JsonElement GetRequiredObject(JsonElement root, string objectName)
     {
         if (!root.TryGetProperty(objectName, out JsonElement element))
         {
@@ -162,19 +178,7 @@ public static class PhysicsConfigLoader
             throw new ConfigurationException($"Configuration field '{objectName}' must be an object.");
         }
 
-        double lightWaterEfficiency = GetRequiredDouble(element, "lightWaterEfficiency", objectName);
-        double heavyWaterEfficiency = GetRequiredDouble(element, "heavyWaterEfficiency", objectName);
-        double graphiteEfficiency = GetRequiredDouble(element, "graphiteEfficiency", objectName);
-
-        try
-        {
-            return new ModeratorProperties(lightWaterEfficiency, heavyWaterEfficiency, graphiteEfficiency);
-        }
-        catch (ArgumentException ex)
-        {
-            string fieldPath = string.IsNullOrEmpty(ex.ParamName) ? objectName : $"{objectName}.{ex.ParamName}";
-            throw new ConfigurationException($"Invalid physics configuration field '{fieldPath}': {ex.Message}", ex);
-        }
+        return element;
     }
 
     private static double GetRequiredDouble(JsonElement parent, string propertyName, string? prefix = null)
