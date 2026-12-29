@@ -9,6 +9,9 @@ public sealed class ReactorCoreTests
 {
     private static ReactorCoreProperties DefaultProperties => PhysicsConfig.Default.ReactorCore;
 
+    private static Moderator CreateModerator(ModeratorType type = ModeratorType.LightWater) =>
+        new(type, PhysicsConfig.Default.Moderator.GetEfficiencies());
+
     private static FuelRod CreateFuelRod(double massKg = 100.0, double enrichment = 0.2)
     {
         var fuel = new UraniumFuel(massKg, enrichment, "LEU", PhysicsConfig.Default.UraniumFuel);
@@ -18,11 +21,13 @@ public sealed class ReactorCoreTests
     private static ReactorCore CreateCore(
         IEnumerable<FuelRod>? fuelRods = null,
         IEnumerable<ControlRod>? controlRods = null,
+        Moderator? moderator = null,
         ReactorCoreProperties? properties = null)
     {
         return new ReactorCore(
             fuelRods ?? [CreateFuelRod()],
             controlRods ?? [new ControlRod()],
+            moderator ?? CreateModerator(),
             properties ?? DefaultProperties);
     }
 
@@ -192,7 +197,7 @@ public sealed class ReactorCoreTests
     {
         // Arrange
         FuelRod spentRod = CreateFuelRod(massKg: 10.0);
-        spentRod.Burn(1.0e7, 1.0); // Consumes full 10 kg (RemainingFuelRatio == 0)
+        spentRod.Burn(1.0e7, 1.0);
         FuelRod freshRod = CreateFuelRod(massKg: 10.0);
         ReactorCore core = CreateCore(fuelRods: [spentRod, freshRod]);
 
@@ -211,8 +216,8 @@ public sealed class ReactorCoreTests
     {
         // Arrange & Act & Assert
         Assert.Throws<ArgumentException>(() =>
-            new ReactorCore([], [new ControlRod()], DefaultProperties));
+            new ReactorCore([], [new ControlRod()], CreateModerator(), DefaultProperties));
         Assert.Throws<ArgumentException>(() =>
-            new ReactorCore([CreateFuelRod()], [], DefaultProperties));
+            new ReactorCore([CreateFuelRod()], [], CreateModerator(), DefaultProperties));
     }
 }
