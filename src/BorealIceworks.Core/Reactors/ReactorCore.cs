@@ -63,12 +63,12 @@ public sealed class ReactorCore
     /// <summary>
     /// Gets the read-only list of fuel rods currently in the core.
     /// </summary>
-    public IReadOnlyList<FuelRod> FuelRods => _fuelRods;
+    public IReadOnlyList<FuelRod> FuelRods => _fuelRods.AsReadOnly();
 
     /// <summary>
     /// Gets the read-only list of control rods installed in the core.
     /// </summary>
-    public IReadOnlyList<ControlRod> ControlRods => _controlRods;
+    public IReadOnlyList<ControlRod> ControlRods => _controlRods.AsReadOnly();
 
     /// <summary>
     /// Gets the normalized iodine-135 concentration ratio in [0, 1].
