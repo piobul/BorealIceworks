@@ -13,7 +13,7 @@ Source of truth: real-time simulation with fixed timestep (D1). Paths are relati
 
 ## Phase 2 — Fuel and Core
 - [X] **2.1 Fuel hierarchy** — `Fuel.cs`, `UraniumFuel.cs`, `MOXFuel.cs`, `RadioactiveWaste.cs` — *Depends on:* 1.3 — *DoD:* xUnit tests verify depletion bounds at zero mass, `UraniumFuel` vs. `MOXFuel` thermal/waste differences, and waste activity monotonicity over `elapsedSeconds`.
-- [ ] **2.2 Rods, moderator & core** — `FuelRod.cs`, `ControlRod.cs`, `Moderator.cs`, `ModeratorType`, `ReactorCore.cs` (incl. xenon) — *Depends on:* 2.1 — *DoD:* xUnit tests verify rod insertion clamped to `[0, 1]`, xenon poisoning bounds, and non-negative thermal output for zero or negative `dt`.
+- [X] **2.2 Rods, moderator & core** — `FuelRod.cs`, `ControlRod.cs`, `Moderator.cs`, `ModeratorType`, `ReactorCore.cs` (incl. xenon) — *Depends on:* 2.1 — *DoD:* xUnit tests verify rod insertion clamped to `[0, 1]`, xenon poisoning bounds, and non-negative thermal output for zero or negative `dt`.
 
 ## Phase 3 — Reactor State Pattern
 - [ ] **3.1 State interface & 5 states** — `IReactorState.cs` (`SafetyPriority`, `AcceptsTransitionTo`), `ColdShutdownState.cs`, `NormalOperationState.cs`, `OverheatingAlertState.cs`, `FrozenLoopState.cs`, `ScramEmergencyState.cs`, `ReactorContext.cs` — *Depends on:* 2.2 — *DoD:* xUnit tests verify allowed transitions vs. rejected requests (including post-SCRAM rejection), `SafetyPriority` ordering, `ScramEmergencyState` -> `ColdShutdownState` -> `NormalOperationState` recovery with hysteresis and no flapping, and interlock blocks.
