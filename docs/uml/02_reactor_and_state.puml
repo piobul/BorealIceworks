@@ -18,6 +18,17 @@ interface IReactorState <<State>> #D5F5E3 {
   + GetStateName() : string
 }
 
+abstract class ReactorStateBase #D5F5E3 {
+  + {abstract} SafetyPriority : int
+  + {abstract} AcceptsTransitionTo(target: IReactorState) : bool
+  + UpdatePhysics(reactor: Reactor, context: ReactorContext) : void
+  + {virtual} CanAdjustControlRods() : bool
+  + {virtual} CanFlowSecondaryLoop() : bool
+  + {abstract} GetStateName() : string
+  # {virtual} PrepareCore(core: ReactorCore) : void
+  # {abstract} RequestTransitions(reactor: Reactor, context: ReactorContext) : void
+}
+
 note top of IReactorState
 Primary pattern (Stage 2/3, D10, D20):
 Each state owns SafetyPriority and AcceptsTransitionTo(target)
@@ -64,46 +75,39 @@ class ReactorPlant <<Aggregate>> {
 class ColdShutdownState #D5F5E3 {
   + SafetyPriority : int
   + AcceptsTransitionTo(target: IReactorState) : bool
-  + UpdatePhysics(reactor: Reactor, context: ReactorContext) : void
-  + CanAdjustControlRods() : bool
-  + CanFlowSecondaryLoop() : bool
   + GetStateName() : string
+  # RequestTransitions(reactor: Reactor, context: ReactorContext) : void
 }
 
 class NormalOperationState #D5F5E3 {
   + SafetyPriority : int
   + AcceptsTransitionTo(target: IReactorState) : bool
-  + UpdatePhysics(reactor: Reactor, context: ReactorContext) : void
-  + CanAdjustControlRods() : bool
-  + CanFlowSecondaryLoop() : bool
   + GetStateName() : string
+  # RequestTransitions(reactor: Reactor, context: ReactorContext) : void
 }
 
 class OverheatingAlertState #D5F5E3 {
   + SafetyPriority : int
   + AcceptsTransitionTo(target: IReactorState) : bool
-  + UpdatePhysics(reactor: Reactor, context: ReactorContext) : void
-  + CanAdjustControlRods() : bool
-  + CanFlowSecondaryLoop() : bool
   + GetStateName() : string
+  # RequestTransitions(reactor: Reactor, context: ReactorContext) : void
 }
 
 class FrozenLoopState #D5F5E3 {
   + SafetyPriority : int
   + AcceptsTransitionTo(target: IReactorState) : bool
-  + UpdatePhysics(reactor: Reactor, context: ReactorContext) : void
-  + CanAdjustControlRods() : bool
   + CanFlowSecondaryLoop() : bool
   + GetStateName() : string
+  # RequestTransitions(reactor: Reactor, context: ReactorContext) : void
 }
 
 class ScramEmergencyState #D5F5E3 {
   + SafetyPriority : int
   + AcceptsTransitionTo(target: IReactorState) : bool
-  + UpdatePhysics(reactor: Reactor, context: ReactorContext) : void
   + CanAdjustControlRods() : bool
-  + CanFlowSecondaryLoop() : bool
   + GetStateName() : string
+  # PrepareCore(core: ReactorCore) : void
+  # RequestTransitions(reactor: Reactor, context: ReactorContext) : void
 }
 
 class ModeratorProperties <<record>> {
@@ -130,6 +134,7 @@ class Reactor <<Context>> {
   + Core : ReactorCore
   + CurrentState : IReactorState
   + PendingState : IReactorState?
+  + GetState(stateName: string) : IReactorState
   + SetState(target: IReactorState) : bool
   + ApplyPendingState() : void
   + UpdateTick(context: ReactorContext) : void
@@ -231,11 +236,12 @@ NormalOperationState -[hidden]down- OverheatingAlertState
 OverheatingAlertState -[hidden]down- FrozenLoopState
 FrozenLoopState -[hidden]down- ScramEmergencyState
 
-ColdShutdownState ..|> IReactorState
-NormalOperationState ..|> IReactorState
-OverheatingAlertState .right.|> IReactorState
-FrozenLoopState .up.|> IReactorState
-ScramEmergencyState .up.|> IReactorState
+ReactorStateBase ..|> IReactorState
+ColdShutdownState --|> ReactorStateBase
+NormalOperationState --|> ReactorStateBase
+OverheatingAlertState --|> ReactorStateBase
+FrozenLoopState --|> ReactorStateBase
+ScramEmergencyState --|> ReactorStateBase
 
 ReactorPlant *-- "1" Reactor
 Reactor *-left- "1" Moderator

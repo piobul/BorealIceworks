@@ -66,6 +66,27 @@ public sealed class Reactor
     public IReactorState? PendingState { get; private set; }
 
     /// <summary>
+    /// Retrieves a registered reactor state by its canonical name.
+    /// </summary>
+    /// <param name="stateName">The canonical state name from <see cref="ReactorStateNames"/>.</param>
+    /// <returns>The registered <see cref="IReactorState"/> instance.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="stateName"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="stateName"/> is not registered.</exception>
+    public IReactorState GetState(string stateName)
+    {
+        ArgumentNullException.ThrowIfNull(stateName);
+
+        if (!_states.TryGetValue(stateName, out IReactorState? state) || state is null)
+        {
+            throw new ArgumentException(
+                $"State '{stateName}' is not registered in Reactor.",
+                nameof(stateName));
+        }
+
+        return state;
+    }
+
+    /// <summary>
     /// Requests a deferred transition to <paramref name="target"/>, arbitrated by <see cref="IReactorState.SafetyPriority"/>.
     /// </summary>
     /// <param name="target">The requested target state.</param>
