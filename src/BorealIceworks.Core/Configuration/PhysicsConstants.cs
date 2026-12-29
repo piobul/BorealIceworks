@@ -119,4 +119,24 @@ public static class PhysicsConstants
     /// Default neutron moderation efficiency for graphite moderators in the interval (0, 1] (D22).
     /// </summary>
     public const double ModeratorGraphiteEfficiency = 0.9;
+
+    /// <summary>
+    /// Default thermal heat capacity for a fuel rod, in megajoules per degree Celsius (D22).
+    /// </summary>
+    public const double FuelRodHeatCapacityMjPerC = 5.0;
+
+    /// <summary>
+    /// Default initial temperature for a fuel rod, in degrees Celsius (D22).
+    /// </summary>
+    public const double FuelRodInitialTemperatureC = 20.0;
+
+    /// <summary>
+    /// Default minimum temperature bound for a fuel rod, in degrees Celsius (D22).
+    /// </summary>
+    public const double FuelRodMinTemperatureC = -50.0;
+
+    /// <summary>
+    /// Default maximum temperature bound for a fuel rod, in degrees Celsius (D22).
+    /// </summary>
+    public const double FuelRodMaxTemperatureC = 3000.0;
 }

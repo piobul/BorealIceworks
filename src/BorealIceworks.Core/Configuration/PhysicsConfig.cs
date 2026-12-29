@@ -24,6 +24,7 @@ public sealed record PhysicsConfig
     /// <param name="uraniumFuel">The physical properties for uranium fuel (D11, D21, D22).</param>
     /// <param name="moxFuel">The physical properties for MOX fuel (D11, D21, D22).</param>
     /// <param name="moderator">The neutron moderation efficiencies by moderator type (D22).</param>
+    /// <param name="fuelRod">The thermal properties and temperature bounds for fuel rods (D22).</param>
     /// <exception cref="ArgumentOutOfRangeException">
     /// Thrown when any floating-point value is <see cref="double.NaN"/> or infinite;
     /// when <paramref name="fixedStepSeconds"/>, <paramref name="gameSecondsPerRealSecond"/>, or <paramref name="meltdownDurationSeconds"/> is less than or equal to zero;
@@ -31,7 +32,7 @@ public sealed record PhysicsConfig
     /// or when <paramref name="shutdownPowerThresholdMw"/> is negative.
     /// </exception>
     /// <exception cref="ArgumentNullException">
-    /// Thrown when <paramref name="uraniumFuel"/>, <paramref name="moxFuel"/>, or <paramref name="moderator"/> is <see langword="null"/>.
+    /// Thrown when <paramref name="uraniumFuel"/>, <paramref name="moxFuel"/>, <paramref name="moderator"/>, or <paramref name="fuelRod"/> is <see langword="null"/>.
     /// </exception>
     /// <exception cref="ArgumentException">
     /// Thrown when <paramref name="startupPowerThresholdMw"/> is not greater than <paramref name="shutdownPowerThresholdMw"/> (D20),
@@ -50,7 +51,8 @@ public sealed record PhysicsConfig
         double meltdownDurationSeconds,
         FuelProperties uraniumFuel,
         FuelProperties moxFuel,
-        ModeratorProperties moderator)
+        ModeratorProperties moderator,
+        FuelRodProperties fuelRod)
     {
         ThrowIfNotFinite(fixedStepSeconds, nameof(fixedStepSeconds));
         ThrowIfNotFinite(gameSecondsPerRealSecond, nameof(gameSecondsPerRealSecond));
@@ -86,6 +88,7 @@ public sealed record PhysicsConfig
         ArgumentNullException.ThrowIfNull(uraniumFuel);
         ArgumentNullException.ThrowIfNull(moxFuel);
         ArgumentNullException.ThrowIfNull(moderator);
+        ArgumentNullException.ThrowIfNull(fuelRod);
 
         FixedStepSeconds = fixedStepSeconds;
         MaxStepsPerUpdate = maxStepsPerUpdate;
@@ -100,6 +103,7 @@ public sealed record PhysicsConfig
         UraniumFuel = uraniumFuel;
         MoxFuel = moxFuel;
         Moderator = moderator;
+        FuelRod = fuelRod;
     }
 
     /// <summary>
@@ -131,7 +135,12 @@ public sealed record PhysicsConfig
         new ModeratorProperties(
             PhysicsConstants.ModeratorLightWaterEfficiency,
             PhysicsConstants.ModeratorHeavyWaterEfficiency,
-            PhysicsConstants.ModeratorGraphiteEfficiency));
+            PhysicsConstants.ModeratorGraphiteEfficiency),
+        new FuelRodProperties(
+            PhysicsConstants.FuelRodHeatCapacityMjPerC,
+            PhysicsConstants.FuelRodInitialTemperatureC,
+            PhysicsConstants.FuelRodMinTemperatureC,
+            PhysicsConstants.FuelRodMaxTemperatureC));
 
     /// <summary>
     /// Gets the fixed simulation step duration in simulation seconds (D1).
@@ -197,6 +206,11 @@ public sealed record PhysicsConfig
     /// Gets the neutron moderation efficiencies by moderator type (D22).
     /// </summary>
     public ModeratorProperties Moderator { get; }
+
+    /// <summary>
+    /// Gets the thermal properties and temperature bounds for fuel rods (D22).
+    /// </summary>
+    public FuelRodProperties FuelRod { get; }
 
     private static void ThrowIfNotFinite(double value, string paramName)
     {

@@ -70,7 +70,8 @@ public sealed class PhysicsConfigTests
             baseline.MeltdownDurationSeconds,
             paramName == "uraniumFuel" ? null! : baseline.UraniumFuel,
             paramName == "moxFuel" ? null! : baseline.MoxFuel,
-            baseline.Moderator));
+            baseline.Moderator,
+            baseline.FuelRod));
 
         // Assert
         Assert.Equal(paramName, exception.ParamName);
@@ -96,10 +97,38 @@ public sealed class PhysicsConfigTests
             baseline.MeltdownDurationSeconds,
             baseline.UraniumFuel,
             baseline.MoxFuel,
-            null!));
+            null!,
+            baseline.FuelRod));
 
         // Assert
         Assert.Equal("moderator", exception.ParamName);
+    }
+
+    [Fact]
+    public void Constructor_NullFuelRodProperties_ThrowsArgumentNullException()
+    {
+        // Arrange
+        PhysicsConfig baseline = PhysicsConfig.Default;
+
+        // Act
+        var exception = Assert.Throws<ArgumentNullException>(() => new PhysicsConfig(
+            baseline.FixedStepSeconds,
+            baseline.MaxStepsPerUpdate,
+            baseline.GameSecondsPerRealSecond,
+            baseline.ScramRecoveryTemperatureC,
+            baseline.StartupPowerThresholdMw,
+            baseline.ShutdownPowerThresholdMw,
+            baseline.OverheatClearTemperatureC,
+            baseline.FrozenThawTemperatureC,
+            baseline.MeltdownTemperatureC,
+            baseline.MeltdownDurationSeconds,
+            baseline.UraniumFuel,
+            baseline.MoxFuel,
+            baseline.Moderator,
+            null!));
+
+        // Assert
+        Assert.Equal("fuelRod", exception.ParamName);
     }
 
     private static PhysicsConfig CreateWithDoubleOverride(PhysicsConfig baseline, string paramName, double value) =>
@@ -116,5 +145,6 @@ public sealed class PhysicsConfigTests
             paramName == "meltdownDurationSeconds" ? value : baseline.MeltdownDurationSeconds,
             baseline.UraniumFuel,
             baseline.MoxFuel,
-            baseline.Moderator);
+            baseline.Moderator,
+            baseline.FuelRod);
 }

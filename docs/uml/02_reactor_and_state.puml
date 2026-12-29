@@ -39,16 +39,16 @@ enum ModeratorType {
 }
 
 class ReactorPlant <<Aggregate>> {
-  - reactor : Reactor
-  - primaryLoop : PrimaryLoop
-  - steamGenerator : SteamGenerator
-  - secondaryLoop : SecondaryLoop
-  - turbine : Turbine
-  - condenser : Condenser
-  - generator : Generator
-  - powerGrid : ShipPowerGrid
-  - emergencyCooling : EmergencyCoolingSystem
-  - antiFreezeHeater : AntiFreezeHeater
+- reactor : Reactor
+- primaryLoop : PrimaryLoop
+- steamGenerator : SteamGenerator
+- secondaryLoop : SecondaryLoop
+- turbine : Turbine
+- condenser : Condenser
+- generator : Generator
+- powerGrid : ShipPowerGrid
+- emergencyCooling : EmergencyCoolingSystem
+- antiFreezeHeater : AntiFreezeHeater
   + Step(fixedDtSeconds: double) : void
 }
 
@@ -105,20 +105,20 @@ class ModeratorProperties <<record>> {
 }
 
 class Moderator {
-  - type : ModeratorType
-  - efficiency : double
+- type : ModeratorType
+- efficiency : double
   + Type : ModeratorType
   + Moderate(neutronFlux: double) : double
 }
 
 class Reactor <<Context>> {
-  - core : ReactorCore
-  - moderator : Moderator
-  - currentState : IReactorState
-  - pendingState : IReactorState
-  - states : IReadOnlyDictionary<string, IReactorState>
-  - xenonPoisoningRatio : double
-  - eventLog : ISimulationEventLog
+- core : ReactorCore
+- moderator : Moderator
+- currentState : IReactorState
+- pendingState : IReactorState
+- states : IReadOnlyDictionary<string, IReactorState>
+- xenonPoisoningRatio : double
+- eventLog : ISimulationEventLog
   + SetState(target: IReactorState) : bool
   + ApplyPendingState() : void
   + UpdateTick(context: ReactorContext) : void
@@ -136,6 +136,9 @@ class FuelProperties <<record>> {
 abstract class Fuel {
   + MassKg : double
   + EnrichmentRatio : double
+  + InitialMassKg : double
+  + IsDepleted : bool
+  # EnergyMjPerKg : double <<protected internal>>
   # Properties : FuelProperties
   + {abstract} GetThermalPowerMw() : double
   + Consume(massKg: double) : RadioactiveWaste
@@ -152,28 +155,40 @@ class MOXFuel {
 }
 
 class RadioactiveWaste {
-  - activityBq : double
-  - halfLifeSeconds : double
+  + InitialActivityBq : double
+  ~ HalfLifeSeconds : double
   + MassKg : double
   + GetRemainingActivity(elapsedSeconds: double) : double
+  + Combine(other: RadioactiveWaste) : RadioactiveWaste
 }
 
 class FuelRod {
-  - fuel : Fuel
-  - temperatureC : double
+- properties : FuelRodProperties
+  + Fuel : Fuel
+  + TemperatureC : double
+  + RemainingFuelRatio : double
+  + AccumulatedWaste : RadioactiveWaste?
   + Heat(fluxPowerMw: double, fixedDtSeconds: double) : void
   + Cool(removedHeatMw: double, fixedDtSeconds: double) : void
+  + Burn(powerMw: double, fixedDtSeconds: double) : void
+}
+
+class FuelRodProperties <<record>> {
+  + HeatCapacityMjPerC : double
+  + InitialTemperatureC : double
+  + MinTemperatureC : double
+  + MaxTemperatureC : double
 }
 
 class ControlRod {
-  - insertionRatio : double
+- insertionRatio : double
   + InsertionRatio : double
   + Insert(levelRatio: double) : void
 }
 
 class ReactorCore {
-  - fuelRods : List<FuelRod>
-  - controlRods : List<ControlRod>
+- fuelRods : List<FuelRod>
+- controlRods : List<ControlRod>
   + GetTotalThermalPowerMw() : double
   + Scram() : void
   + UnloadSpentRods() : IReadOnlyList<RadioactiveWaste>
@@ -199,6 +214,8 @@ Reactor *-down- "1" ReactorCore
 ReactorCore *-down- "1..*" ControlRod
 ReactorCore *-down- "1..*" FuelRod
 FuelRod -down-> "1" Fuel
+FuelRod --> "1" FuelRodProperties
+FuelRod ..> RadioactiveWaste : accumulates
 Fuel --> "1" FuelProperties
 Fuel ..> RadioactiveWaste : produces
 Fuel <|-down- UraniumFuel
@@ -213,24 +230,24 @@ package "power (Ship Grid)" {
 interface IPowerConsumer <<Component>>
 
 class ShipPowerGrid {
-  - generator : Generator
-  - rootConsumer : IPowerConsumer
+- generator : Generator
+- rootConsumer : IPowerConsumer
   + GetConsumers() : IReadOnlyList<IPowerConsumer>
   + AllocatePower(availableMw: double) : PowerDistribution
 }
 
 class Generator {
-  - turbine : Turbine
+- turbine : Turbine
   + GenerateElectricityMw() : double
 }
 
 class Turbine {
-  - condenser : Condenser
+- condenser : Condenser
   + Spin(secondaryLoop: SecondaryLoop, fixedDtSeconds: double) : double
 }
 
 class Condenser {
-  - coolingWaterTemperatureC : double
+- coolingWaterTemperatureC : double
   + Condense(steamMassKg: double, fixedDtSeconds: double) : double
 }
 
@@ -248,16 +265,16 @@ Turbine -left-> "1" Condenser
 package "cooling & safety" {
 
 class SecondaryLoop {
-  - steamTemperatureC : double
-  - isFrozen : bool
+- steamTemperatureC : double
+- isFrozen : bool
   + GetSteamMassKg() : double
 }
 
 class AntiFreezeHeater {
-  - isEnabled : bool
-  - requiredPowerMw : double
-  - allocatedPowerMw : double
-  - priority : int
+- isEnabled : bool
+- requiredPowerMw : double
+- allocatedPowerMw : double
+- priority : int
   + Priority : int
   + GetRequiredPowerMw() : double
   + AllocatePowerMw(availableMw: double) : double
@@ -265,26 +282,26 @@ class AntiFreezeHeater {
 }
 
 class SteamGenerator {
-  - secondaryLoop : SecondaryLoop
+- secondaryLoop : SecondaryLoop
   + TransferHeatMw(primary: PrimaryLoop, fixedDtSeconds: double) : double
 }
 
 class PrimaryLoop {
-  - pumps : List<Pump>
-  - coolantTemperatureC : double
+- pumps : List<Pump>
+- coolantTemperatureC : double
   + RemoveHeat(core: ReactorCore, amountMw: double, fixedDtSeconds: double) : double
 }
 
 class EmergencyCoolingSystem {
-  - waterReserveKg : double
-  - pumps : List<Pump>
+- waterReserveKg : double
+- pumps : List<Pump>
   + Activate(core: ReactorCore) : bool
   + RemoveHeat(core: ReactorCore, amountMw: double, fixedDtSeconds: double) : double
 }
 
 class Pump {
-  - flowRateRatio : double
-  - isDamaged : bool
+- flowRateRatio : double
+- isDamaged : bool
   + SetFlowRate(rateRatio: double) : void
 }
 
@@ -323,29 +340,29 @@ interface ISimulationEventLog {
 }
 
 class ControlRoom {
-  - reactor : Reactor
-  - sensors : List<Sensor>
-  - coolingSystems : List<ICoolingSystem>
-  - safetySystems : List<ISafetySystem>
-  - alarmSystem : AlarmSystem
+- reactor : Reactor
+- sensors : List<Sensor>
+- coolingSystems : List<ICoolingSystem>
+- safetySystems : List<ISafetySystem>
+- alarmSystem : AlarmSystem
   + GetSensors() : IReadOnlyList<Sensor>
   + StepControlSystems(fixedDtSeconds: double) : void
 }
 
 class AlarmSystem {
-  - eventLog : ISimulationEventLog
+- eventLog : ISimulationEventLog
   + Update(sensor: Sensor) : void
 }
 
 class BlackBoxLogger {
-  - eventLog : ISimulationEventLog
+- eventLog : ISimulationEventLog
   + Update(sensor: Sensor) : void
 }
 
 abstract class Sensor <<Publisher>> {
   # alarmThreshold : double
   # measuredValue : double
-  - observers : List<ISensorObserver>
+- observers : List<ISensorObserver>
   + Subscribe(observer: ISensorObserver) : void
   + Unsubscribe(observer: ISensorObserver) : void
   + Notify() : void
@@ -395,11 +412,11 @@ ScramEmergencyState -[hidden]down- Sensor
 note bottom of Reactor
 Transitions & SCRAM (D6, D13, D20):
 Allowed exits:
-* ColdShutdown(0) -> NormalOperation, ScramEmergency
-* NormalOperation(1) -> OverheatingAlert, FrozenLoop, ColdShutdown, ScramEmergency
-* FrozenLoop(2) -> NormalOperation, OverheatingAlert, ScramEmergency
-* OverheatingAlert(3) -> NormalOperation, ScramEmergency
-* ScramEmergency(4) -> ColdShutdown only (latched)
+- ColdShutdown(0) -> NormalOperation, ScramEmergency
+- NormalOperation(1) -> OverheatingAlert, FrozenLoop, ColdShutdown, ScramEmergency
+- FrozenLoop(2) -> NormalOperation, OverheatingAlert, ScramEmergency
+- OverheatingAlert(3) -> NormalOperation, ScramEmergency
+- ScramEmergency(4) -> ColdShutdown only (latched)
 SetState(target): deferred request (stage 3/6); applied at stage 0 of next step.
 TriggerScram(): immediate (stage 1), clears pendingState, Critical log.
 ColdShutdownState does not accept OverheatingAlertState; protection before startup

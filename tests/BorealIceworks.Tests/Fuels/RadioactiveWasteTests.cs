@@ -86,4 +86,54 @@ public sealed class RadioactiveWasteTests
         // Assert
         Assert.Equal("elapsedSeconds", exception.ParamName);
     }
+
+    [Fact]
+    public void Combine_SameHalfLife_SumsMassAndActivity()
+    {
+        // Arrange
+        const double halfLifeSeconds = 9.5e8;
+        var first = new RadioactiveWaste(2.5, 1.0e13, halfLifeSeconds);
+        var second = new RadioactiveWaste(1.5, 3.0e13, halfLifeSeconds);
+
+        // Act
+        RadioactiveWaste combined = first.Combine(second);
+
+        // Assert
+        Assert.NotSame(first, combined);
+        Assert.NotSame(second, combined);
+        Assert.Equal(4.0, combined.MassKg, 12);
+        Assert.Equal(4.0e13, combined.InitialActivityBq, 6);
+        Assert.Equal(2.0e13, combined.GetRemainingActivity(halfLifeSeconds), 6);
+        Assert.Equal(2.5, first.MassKg);
+        Assert.Equal(1.0e13, first.InitialActivityBq);
+        Assert.Equal(1.5, second.MassKg);
+        Assert.Equal(3.0e13, second.InitialActivityBq);
+    }
+
+    [Fact]
+    public void Combine_DifferentHalfLife_ThrowsArgumentException()
+    {
+        // Arrange
+        var first = new RadioactiveWaste(2.5, 1.0e13, 9.5e8);
+        var second = new RadioactiveWaste(1.5, 3.0e13, 1.5e9);
+
+        // Act
+        var exception = Assert.Throws<ArgumentException>(() => first.Combine(second));
+
+        // Assert
+        Assert.Equal("other", exception.ParamName);
+    }
+
+    [Fact]
+    public void Combine_Null_ThrowsArgumentNullException()
+    {
+        // Arrange
+        var waste = new RadioactiveWaste(2.5, 1.0e13, 9.5e8);
+
+        // Act
+        var exception = Assert.Throws<ArgumentNullException>(() => waste.Combine(null!));
+
+        // Assert
+        Assert.Equal("other", exception.ParamName);
+    }
 }

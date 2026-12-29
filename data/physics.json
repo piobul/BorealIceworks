@@ -27,5 +27,11 @@
         "lightWaterEfficiency": 1.0,
         "heavyWaterEfficiency": 0.95,
         "graphiteEfficiency": 0.9
+    },
+    "fuelRod": {
+        "heatCapacityMjPerC": 5.0,
+        "initialTemperatureC": 20.0,
+        "minTemperatureC": -50.0,
+        "maxTemperatureC": 3000.0
     }
 }

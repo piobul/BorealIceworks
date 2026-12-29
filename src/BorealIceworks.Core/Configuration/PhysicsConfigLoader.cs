@@ -46,6 +46,7 @@ public static class PhysicsConfigLoader
         FuelProperties uraniumFuel = GetRequiredFuelProperties(root, "uraniumFuel");
         FuelProperties moxFuel = GetRequiredFuelProperties(root, "moxFuel");
         ModeratorProperties moderator = GetRequiredModeratorProperties(root, "moderator");
+        FuelRodProperties fuelRod = GetRequiredFuelRodProperties(root, "fuelRod");
 
         try
         {
@@ -62,7 +63,8 @@ public static class PhysicsConfigLoader
                 meltdownDurationSeconds,
                 uraniumFuel,
                 moxFuel,
-                moderator);
+                moderator,
+                fuelRod);
         }
         catch (ArgumentException ex)
         {
@@ -153,6 +155,30 @@ public static class PhysicsConfigLoader
                 lightWaterEfficiency,
                 heavyWaterEfficiency,
                 graphiteEfficiency);
+        }
+        catch (ArgumentException ex)
+        {
+            string fieldPath = string.IsNullOrEmpty(ex.ParamName) ? objectName : $"{objectName}.{ex.ParamName}";
+            throw new ConfigurationException($"Invalid physics configuration field '{fieldPath}': {ex.Message}", ex);
+        }
+    }
+
+    private static FuelRodProperties GetRequiredFuelRodProperties(JsonElement root, string objectName)
+    {
+        JsonElement element = GetRequiredObject(root, objectName);
+
+        double heatCapacityMjPerC = GetRequiredDouble(element, "heatCapacityMjPerC", objectName);
+        double initialTemperatureC = GetRequiredDouble(element, "initialTemperatureC", objectName);
+        double minTemperatureC = GetRequiredDouble(element, "minTemperatureC", objectName);
+        double maxTemperatureC = GetRequiredDouble(element, "maxTemperatureC", objectName);
+
+        try
+        {
+            return new FuelRodProperties(
+                heatCapacityMjPerC,
+                initialTemperatureC,
+                minTemperatureC,
+                maxTemperatureC);
         }
         catch (ArgumentException ex)
         {

@@ -7,31 +7,24 @@ namespace BorealIceworks.Core.Reactors;
 /// </summary>
 public sealed class FuelRod
 {
-    private readonly double _heatCapacityMjPerC;
-    private bool _hasWasteHalfLife;
+    private readonly FuelRodProperties _properties;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="FuelRod"/> class.
     /// </summary>
     /// <param name="fuel">The nuclear fuel batch loaded into this rod.</param>
-    /// <param name="initialTemperatureC">The initial rod temperature in degrees Celsius (may be negative).</param>
-    /// <param name="heatCapacityMjPerC">The thermal heat capacity of the rod in megajoules per degree Celsius (strictly positive).</param>
-    /// <exception cref="ArgumentNullException">Thrown when <paramref name="fuel"/> is <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">
-    /// Thrown when <paramref name="initialTemperatureC"/> is <see cref="double.NaN"/> or infinite,
-    /// or when <paramref name="heatCapacityMjPerC"/> is non-finite or less than or equal to zero.
+    /// <param name="properties">The thermal properties and temperature bounds for this rod.</param>
+    /// <exception cref="ArgumentNullException">
+    /// Thrown when <paramref name="fuel"/> or <paramref name="properties"/> is <see langword="null"/>.
     /// </exception>
-    public FuelRod(Fuel fuel, double initialTemperatureC, double heatCapacityMjPerC)
+    public FuelRod(Fuel fuel, FuelRodProperties properties)
     {
         ArgumentNullException.ThrowIfNull(fuel);
-        ThrowIfNotFinite(initialTemperatureC, nameof(initialTemperatureC));
-        ThrowIfNotFinite(heatCapacityMjPerC, nameof(heatCapacityMjPerC));
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(heatCapacityMjPerC);
+        ArgumentNullException.ThrowIfNull(properties);
 
         Fuel = fuel;
-        TemperatureC = initialTemperatureC;
-        _heatCapacityMjPerC = heatCapacityMjPerC;
-        AccumulatedWaste = new RadioactiveWaste(0.0, 0.0, 1.0);
+        _properties = properties;
+        TemperatureC = properties.InitialTemperatureC;
     }
 
     /// <summary>
@@ -50,13 +43,12 @@ public sealed class FuelRod
     public double RemainingFuelRatio => Fuel.InitialMassKg == 0.0 ? 0.0 : Fuel.MassKg / Fuel.InitialMassKg;
 
     /// <summary>
-    /// Gets the cumulative radioactive waste produced inside this rod.
-    /// Starts with a placeholder half-life of 1.0 s because zero initial activity always decays to zero, and retains the half-life of the first non-zero waste batch added during burnup.
+    /// Gets the cumulative radioactive waste produced inside this rod, or <see langword="null"/> before the first burn that produces waste.
     /// </summary>
-    public RadioactiveWaste AccumulatedWaste { get; private set; }
+    public RadioactiveWaste? AccumulatedWaste { get; private set; }
 
     /// <summary>
-    /// Increases the rod temperature based on applied thermal flux power over the fixed simulation step.
+    /// Increases the rod temperature based on applied thermal flux power over the fixed simulation step, clamped to the configured bounds.
     /// Non-positive inputs perform no change.
     /// </summary>
     /// <param name="fluxPowerMw">The thermal heating power in megawatts.</param>
@@ -74,11 +66,12 @@ public sealed class FuelRod
             return;
         }
 
-        TemperatureC += fluxPowerMw * fixedDtSeconds / _heatCapacityMjPerC;
+        double nextTemperatureC = TemperatureC + fluxPowerMw * fixedDtSeconds / _properties.HeatCapacityMjPerC;
+        TemperatureC = Math.Clamp(nextTemperatureC, _properties.MinTemperatureC, _properties.MaxTemperatureC);
     }
 
     /// <summary>
-    /// Decreases the rod temperature based on removed thermal power over the fixed simulation step, without clamping at zero.
+    /// Decreases the rod temperature based on removed thermal power over the fixed simulation step, clamped to the configured bounds.
     /// Non-positive inputs perform no change.
     /// </summary>
     /// <param name="removedHeatMw">The removed cooling power in megawatts.</param>
@@ -96,7 +89,8 @@ public sealed class FuelRod
             return;
         }
 
-        TemperatureC -= removedHeatMw * fixedDtSeconds / _heatCapacityMjPerC;
+        double nextTemperatureC = TemperatureC - removedHeatMw * fixedDtSeconds / _properties.HeatCapacityMjPerC;
+        TemperatureC = Math.Clamp(nextTemperatureC, _properties.MinTemperatureC, _properties.MaxTemperatureC);
     }
 
     /// <summary>
@@ -126,15 +120,9 @@ public sealed class FuelRod
             return;
         }
 
-        double halfLifeSeconds = _hasWasteHalfLife
-            ? AccumulatedWaste.HalfLifeSeconds
-            : producedWaste.HalfLifeSeconds;
-
-        AccumulatedWaste = new RadioactiveWaste(
-            AccumulatedWaste.MassKg + producedWaste.MassKg,
-            AccumulatedWaste.InitialActivityBq + producedWaste.InitialActivityBq,
-            halfLifeSeconds);
-        _hasWasteHalfLife = true;
+        AccumulatedWaste = AccumulatedWaste is null
+            ? producedWaste
+            : AccumulatedWaste.Combine(producedWaste);
     }
 
     private static void ThrowIfNotFinite(double value, string paramName)

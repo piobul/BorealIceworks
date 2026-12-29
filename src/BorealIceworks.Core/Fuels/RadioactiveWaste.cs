@@ -65,6 +65,39 @@ public sealed class RadioactiveWaste
     internal double HalfLifeSeconds => _halfLifeSeconds;
 
     /// <summary>
+    /// Combines this waste batch with <paramref name="other"/> into a new instance by summing masses and initial activities.
+    /// </summary>
+    /// <remarks>
+    /// Simplification: batch age is not tracked, so activities are summed directly without accounting for prior decay.
+    /// </remarks>
+    /// <param name="other">The waste batch to combine with this instance.</param>
+    /// <returns>
+    /// A new <see cref="RadioactiveWaste"/> instance with summed mass and initial activity and the shared half-life.
+    /// </returns>
+    /// <exception cref="ArgumentNullException">
+    /// Thrown when <paramref name="other"/> is <see langword="null"/>.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// Thrown when <paramref name="other"/> has a different half-life than this instance.
+    /// </exception>
+    public RadioactiveWaste Combine(RadioactiveWaste other)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+
+        if (_halfLifeSeconds != other._halfLifeSeconds)
+        {
+            throw new ArgumentException(
+                "Cannot combine radioactive waste batches with different half-lives.",
+                nameof(other));
+        }
+
+        return new RadioactiveWaste(
+            MassKg + other.MassKg,
+            InitialActivityBq + other.InitialActivityBq,
+            _halfLifeSeconds);
+    }
+
+    /// <summary>
     /// Calculates the remaining radioactivity in becquerels after <paramref name="elapsedSeconds"/> simulation seconds.
     /// </summary>
     /// <param name="elapsedSeconds">The elapsed decay duration in simulation seconds (non-negative).</param>
