@@ -71,6 +71,7 @@ Source of truth: real-time simulation with fixed timestep (D1). Paths are relati
 - [ ] **P2.6 Map & fleet UX** — player-drawn waypoints, port market/trading, polar overview minimap — *Depends on:* 13.2 — *DoD:* Drawn waypoints populate `Route` via `SimulationFacade` and minimap/market read DTOs only.
 - [ ] **P2.7 Power & ram commands** — `AllocatePowerCommand` and ram maneuver — *Depends on:* 13.2 — *DoD:* Commands follow the pending/committed lifecycle and enforce numeric bounds.
 - [ ] **P2.8 Shell polish** — `MainMenuScreen`, `Fleet Archive`, sound effects — *Depends on:* 13.2 — *DoD:* Menu launches voyages cleanly and audio triggers never block the fixed-timestep loop.
+- [ ] **P2.9 Multiple sensors** — extra `TemperatureSensor` instances for core, primary loop and secondary loop — *Depends on:* 13.2 — *DoD:* Each sensor has its own source, name and alarm threshold, and alarms identify the sensor without changes to `Sensor` or observers.
 
 ## Risks
 - **Numerical instability:** Explicit Euler with one-step lag can oscillate under large `dt` or sharp thermal spikes; mitigate with fixed timestep and clamping in `ReactorPlant`.

@@ -229,6 +229,13 @@ This document records the core architectural and design decisions for **Boreal I
 * **Consequence for code:** `ReactorCore` requires a `Moderator` in its constructor; `Reactor` requires `ISimulationEventLog` and `ISimulationClock` and exposes `AdjustControlRods(levelRatio)` and `GetThermalPowerMw()`.
 * **PL:** `Reactor` otrzymuje czas przez `ISimulationClock` do logowania zdarzeń, a `Moderator` należy do `ReactorCore` (zastępując zapis z D22), dzięki czemu ta sama moc grzeje pręty i jest raportowana.
 
+### D24. Sensor Sources and Faults
+* **Decision:** Define `Sensor` subclasses (`TemperatureSensor`, `PressureSensor`, `RadiationSensor`) backed by immutable `SensorProperties` (configured under `sensors` in `data/physics.json` and `PhysicsConfig.Sensors`), reading from injected `Func<double>` sources with fail-safe `NaN -> maxReading` handling, fault bias injection/repair, and non-notifying `Measure()`. `Notify()` iterates over a snapshot copy of subscribed `ISensorObserver` instances and deduplicates duplicate subscriptions.
+* **In plain words:** Each sensor computes its reading from its configured formula, adds any injected fault offset, clamps to safe bounds, treats `NaN` as a fail-safe maximum, and notifies observers safely without triggering notifications inside `Measure()`.
+* **Why:** Keeps sensor math deterministic and testable without UI or `ControlRoom` coupling, and prevents observer mutation or duplicate subscriptions from breaking notifications.
+* **Consequence for code:** `SensorProperties` is validated with full dot-delimited field paths on load; `Subscribe` ignores duplicates; `Notify` is safe under unsubscribe-during-update and zero observers.
+* **PL:** Czujniki liczą odczyt ze źródła i `SensorProperties` (z biasem awarii i klamrowaniem), `NaN` daje wartość maksymalną, `Measure()` nie woła `Notify()`, a `Notify()` iteruje po kopii listy obserwatorów.
+
 ---
 
 ## Naming Unification (Rename Table)

@@ -409,10 +409,28 @@ abstract class Sensor <<Publisher>> {
   # alarmThreshold : double
   # measuredValue : double
 - observers : List<ISensorObserver>
+  + Id : int
+  + Name : string
+  + AlarmThreshold : double
+  + MeasuredValue : double
+  + IsFaulty : bool
   + Subscribe(observer: ISensorObserver) : void
   + Unsubscribe(observer: ISensorObserver) : void
   + Notify() : void
+  + InjectFault(biasOffset: double) : void
+  + Repair() : void
   + {abstract} Measure() : double
+}
+
+class SensorProperties <<record>> {
+  + MinTemperatureC : double
+  + MaxTemperatureC : double
+  + BasePressureBar : double
+  + PressureBarPerC : double
+  + MaxPressureBar : double
+  + BackgroundRadiationMicroSvPerHour : double
+  + RadiationPerMw : double
+  + MaxRadiationMicroSvPerHour : double
 }
 
 interface ISensorObserver <<Observer>> {
@@ -440,6 +458,7 @@ AlarmSystem --> "1" ISimulationEventLog
 BlackBoxLogger --> "1" ISimulationEventLog
 Reactor --> "1" ISimulationEventLog
 Sensor o-down- "0..*" ISensorObserver
+Sensor --> "1" SensorProperties
 TemperatureSensor -[hidden]down- PressureSensor
 PressureSensor -[hidden]down- RadiationSensor
 Sensor <|-right- TemperatureSensor
