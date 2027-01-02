@@ -15,25 +15,39 @@ package "Power Grid (Composite Pattern)" #FEF9E7 {
     + GetLeaves() : IEnumerable<IPowerConsumer>
   }
 
-  class PowerDistribution <<record>> {
-    + Entries : IReadOnlyList<(string Name, double RequiredMw, double AllocatedMw)>
+  class PowerGridProperties <<record>> {
+    + PropulsionMotorPriority : int
+    + PropulsionMotorDefaultDemandMw : double
+    + RadarPriority : int
+    + RadarBasePowerMw : double
+    + RadarActiveScanPowerMw : double
+  }
+
+  class PowerDistributionEntry <<record>> {
+    + Name : string
+    + RequiredMw : double
+    + AllocatedMw : double
+  }
+
+  class PowerDistribution {
+    + Entries : IReadOnlyList<PowerDistributionEntry>
   }
 
   class PropulsionMotor <<Leaf>> {
+    - properties : PowerGridProperties
     - requiredPowerMw : double
-    - allocatedPowerMw : double
-    - priority : int
     + Name : string
     + Priority : int
+    + AllocatedPowerMw : double
+    + SetDemandMw(demandMw: double) : void
     + GetRequiredPowerMw() : double
     + AllocatePowerMw(availableMw: double) : double
     + GetLeaves() : IEnumerable<IPowerConsumer>
   }
 
   class AntiFreezeHeater <<Leaf>> {
-    - isEnabled : bool
-    - allocatedPowerMw : double
     - properties : CoolingProperties
+    - allocatedPowerMw : double
     + Name : string
     + Priority : int
     + IsEnabled : bool
@@ -45,20 +59,18 @@ package "Power Grid (Composite Pattern)" #FEF9E7 {
   }
 
   class RadarSystem <<Leaf>> {
-    - activeScanEnabled : bool
-    - requiredPowerMw : double
-    - allocatedPowerMw : double
-    - priority : int
+    - properties : PowerGridProperties
     + Name : string
     + Priority : int
+    + ActiveScanEnabled : bool
+    + AllocatedPowerMw : double
+    + SetActiveScan(enabled: bool) : void
     + GetRequiredPowerMw() : double
     + AllocatePowerMw(availableMw: double) : double
     + GetLeaves() : IEnumerable<IPowerConsumer>
   }
 
   class PowerSubsystemGroup <<Composite>> {
-    - name : string
-    - priority : int
     - children : List<IPowerConsumer>
     + Name : string
     + Priority : int
@@ -71,8 +83,8 @@ package "Power Grid (Composite Pattern)" #FEF9E7 {
   }
 
   class ShipPowerGrid <<Client>> {
-    - generator : Generator
     - rootConsumer : IPowerConsumer
+    + ShipPowerGrid(root: IPowerConsumer)
     + GetConsumers() : IReadOnlyList<IPowerConsumer>
     + AllocatePower(availableMw: double) : PowerDistribution
   }
@@ -101,18 +113,22 @@ RadarSystem ..|> IPowerConsumer
 PowerSubsystemGroup ..|> IPowerConsumer
 PowerSubsystemGroup o-- "0..*" IPowerConsumer : children
 
+PropulsionMotor --> "1" PowerGridProperties
+RadarSystem --> "1" PowerGridProperties
+
 ShipPowerGrid *-- "1" IPowerConsumer : root
-ShipPowerGrid --> "1" Generator
 ShipPowerGrid ..> PowerDistribution : returns
+PowerDistribution *-- "0..*" PowerDistributionEntry : entries
 AntiFreezeHeater ..> SecondaryLoop : warms pipelines
 
 note bottom of ShipPowerGrid
-  Leaf-level load shedding (D9):
-  ShipPowerGrid flattens the tree to leaf consumers and sheds
-  from the lowest leaf Priority upwards. PowerSubsystemGroup
-  only sums demand and provides structure; its own Priority
-  is not used for shedding. AllocatePower(availableMw) is the
-  single input. AntiFreezeHeater warming effectiveness is
-  proportional to allocatedPowerMw / requiredPowerMw.
+  Leaf-level load shedding (D9, D28):
+  ShipPowerGrid flattens the tree via GetLeaves() (no type checks)
+  and allocates from highest to lowest leaf Priority, breaking ties
+  in tree order. Every leaf receives AllocatePowerMw(...) including
+  with 0 MW. PowerSubsystemGroup.Priority is not used for shedding.
+  ReactorPlant.Step passes Generator.GenerateElectricityMw() as
+  availableMw (ShipPowerGrid does not hold a Generator reference).
+  AntiFreezeHeater priority and power stay in CoolingProperties.
 end note
 @enduml

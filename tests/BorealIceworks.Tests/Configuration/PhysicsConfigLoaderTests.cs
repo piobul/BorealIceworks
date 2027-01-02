@@ -87,6 +87,13 @@ public sealed class PhysicsConfigLoaderTests
                 "turbineMaxRpm": 3600.0,
                 "turbineRatedPowerMw": 75.0,
                 "generatorEfficiencyRatio": 0.95
+            },
+            "powerGrid": {
+                "propulsionMotorPriority": 4,
+                "propulsionMotorDefaultDemandMw": 2.5,
+                "radarPriority": 2,
+                "radarBasePowerMw": 1.5,
+                "radarActiveScanPowerMw": 5.0
             }
         }
         """;
@@ -105,6 +112,7 @@ public sealed class PhysicsConfigLoaderTests
         var expectedCooling = new CoolingProperties(
             3.5, 550.0, 22.0, 3.2, 320.0, 21.0, 0.06, -1.0, 6.0, 0.35, 100.0, 6.0, 2, 120.0, 60000.0, 2.3, -45.0, 950.0);
         var expectedPowerConversion = new PowerConversionProperties(2.3, 4.0, 0.8, 3600.0, 75.0, 0.95);
+        var expectedPowerGrid = new PowerGridProperties(4, 2.5, 2, 1.5, 5.0);
 
         // Act
         PhysicsConfig config = PhysicsConfigLoader.Parse(json);
@@ -128,6 +136,7 @@ public sealed class PhysicsConfigLoaderTests
         Assert.Equal(expectedControlRoom, config.ControlRoom);
         Assert.Equal(expectedCooling, config.Cooling);
         Assert.Equal(expectedPowerConversion, config.PowerConversion);
+        Assert.Equal(expectedPowerGrid, config.PowerGrid);
     }
 
     [Theory]
@@ -149,6 +158,7 @@ public sealed class PhysicsConfigLoaderTests
     [InlineData("controlRoom")]
     [InlineData("cooling")]
     [InlineData("powerConversion")]
+    [InlineData("powerGrid")]
     public void Parse_MissingField_ThrowsWithFieldName(string missingField)
     {
         // Arrange
@@ -209,6 +219,7 @@ public sealed class PhysicsConfigLoaderTests
     [InlineData("controlRoom")]
     [InlineData("cooling")]
     [InlineData("powerConversion")]
+    [InlineData("powerGrid")]
     public void Parse_NullField_ThrowsConfigurationException(string nullField)
     {
         // Arrange
@@ -533,6 +544,50 @@ public sealed class PhysicsConfigLoaderTests
 
         string json = root.ToJsonString();
         string expectedPath = $"powerConversion.{fieldName}";
+
+        // Act
+        var exception = Assert.Throws<ConfigurationException>(() => PhysicsConfigLoader.Parse(json));
+
+        // Assert
+        Assert.Contains(expectedPath, exception.Message, StringComparison.Ordinal);
+        if (expectedInnerType is not null)
+        {
+            Assert.IsType(expectedInnerType, exception.InnerException);
+        }
+    }
+
+    [Theory]
+    [InlineData("propulsionMotorPriority", null, null)]
+    [InlineData("radarActiveScanPowerMw", "null", null)]
+    [InlineData("propulsionMotorDefaultDemandMw", "\"high\"", null)]
+    [InlineData("propulsionMotorPriority", "-1", typeof(ArgumentOutOfRangeException))]
+    [InlineData("propulsionMotorDefaultDemandMw", "-0.1", typeof(ArgumentOutOfRangeException))]
+    [InlineData("radarPriority", "-1", typeof(ArgumentOutOfRangeException))]
+    [InlineData("radarBasePowerMw", "-1.0", typeof(ArgumentOutOfRangeException))]
+    [InlineData("radarActiveScanPowerMw", "-1.0", typeof(ArgumentOutOfRangeException))]
+    [InlineData("radarActiveScanPowerMw", "1.0", typeof(ArgumentException))]
+    public void Parse_InvalidPowerGridField_ThrowsWithFieldPath(
+        string fieldName,
+        string? rawJsonValue,
+        Type? expectedInnerType)
+    {
+        // Arrange
+        JsonObject root = JsonNode.Parse(ValidJson)!.AsObject();
+        JsonObject powerGridObject = root["powerGrid"]!.AsObject();
+        if (rawJsonValue is null)
+        {
+            if (!powerGridObject.Remove(fieldName))
+            {
+                throw new InvalidOperationException($"Test setup failed: field 'powerGrid.{fieldName}' was not present.");
+            }
+        }
+        else
+        {
+            powerGridObject[fieldName] = JsonNode.Parse(rawJsonValue);
+        }
+
+        string json = root.ToJsonString();
+        string expectedPath = $"powerGrid.{fieldName}";
 
         // Act
         var exception = Assert.Throws<ConfigurationException>(() => PhysicsConfigLoader.Parse(json));

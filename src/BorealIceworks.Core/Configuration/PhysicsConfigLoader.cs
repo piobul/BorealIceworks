@@ -7,7 +7,7 @@ using BorealIceworks.Core.Reactors;
 namespace BorealIceworks.Core.Configuration;
 
 /// <summary>
-/// Parses and loads <see cref="PhysicsConfig"/> instances from camelCase JSON using <see cref="System.Text.Json"/> (D7, D21, D22, D25, D26, D27).
+/// Parses and loads <see cref="PhysicsConfig"/> instances from camelCase JSON using <see cref="System.Text.Json"/> (D7, D21, D22, D25, D26, D27, D28).
 /// </summary>
 public static class PhysicsConfigLoader
 {
@@ -53,6 +53,7 @@ public static class PhysicsConfigLoader
         ControlRoomProperties controlRoom = GetRequiredControlRoomProperties(root, "controlRoom");
         CoolingProperties cooling = GetRequiredCoolingProperties(root, "cooling");
         PowerConversionProperties powerConversion = GetRequiredPowerConversionProperties(root, "powerConversion");
+        PowerGridProperties powerGrid = GetRequiredPowerGridProperties(root, "powerGrid");
 
         try
         {
@@ -74,7 +75,8 @@ public static class PhysicsConfigLoader
                 reactorCore,
                 controlRoom,
                 cooling,
-                powerConversion);
+                powerConversion,
+                powerGrid);
         }
         catch (ArgumentException ex)
         {
@@ -317,6 +319,32 @@ public static class PhysicsConfigLoader
                 turbineMaxRpm,
                 turbineRatedPowerMw,
                 generatorEfficiencyRatio);
+        }
+        catch (ArgumentException ex)
+        {
+            string fieldPath = string.IsNullOrEmpty(ex.ParamName) ? objectName : $"{objectName}.{ex.ParamName}";
+            throw new ConfigurationException($"Invalid physics configuration field '{fieldPath}': {ex.Message}", ex);
+        }
+    }
+
+    private static PowerGridProperties GetRequiredPowerGridProperties(JsonElement root, string objectName)
+    {
+        JsonElement element = GetRequiredObject(root, objectName);
+
+        int propulsionMotorPriority = GetRequiredInt32(element, "propulsionMotorPriority", objectName);
+        double propulsionMotorDefaultDemandMw = GetRequiredDouble(element, "propulsionMotorDefaultDemandMw", objectName);
+        int radarPriority = GetRequiredInt32(element, "radarPriority", objectName);
+        double radarBasePowerMw = GetRequiredDouble(element, "radarBasePowerMw", objectName);
+        double radarActiveScanPowerMw = GetRequiredDouble(element, "radarActiveScanPowerMw", objectName);
+
+        try
+        {
+            return new PowerGridProperties(
+                propulsionMotorPriority,
+                propulsionMotorDefaultDemandMw,
+                radarPriority,
+                radarBasePowerMw,
+                radarActiveScanPowerMw);
         }
         catch (ArgumentException ex)
         {

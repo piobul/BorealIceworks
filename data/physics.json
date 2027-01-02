@@ -73,5 +73,12 @@
         "turbineMaxRpm": 3000.0,
         "turbineRatedPowerMw": 60.0,
         "generatorEfficiencyRatio": 0.98
+    },
+    "powerGrid": {
+        "propulsionMotorPriority": 2,
+        "propulsionMotorDefaultDemandMw": 0.0,
+        "radarPriority": 1,
+        "radarBasePowerMw": 1.0,
+        "radarActiveScanPowerMw": 4.0
     }
 }

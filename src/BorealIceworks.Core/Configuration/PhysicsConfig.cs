@@ -6,7 +6,7 @@ using BorealIceworks.Core.Reactors;
 namespace BorealIceworks.Core.Configuration;
 
 /// <summary>
-/// Immutable, validated physics and simulation configuration loaded from <c>data/physics.json</c> (D7, D8, D20, D21, D22, D25, D26, D27).
+/// Immutable, validated physics and simulation configuration loaded from <c>data/physics.json</c> (D7, D8, D20, D21, D22, D25, D26, D27, D28).
 /// </summary>
 public sealed record PhysicsConfig
 {
@@ -31,6 +31,7 @@ public sealed record PhysicsConfig
     /// <param name="controlRoom">The control room entry temperature thresholds for overheat and frozen-loop requests (D25).</param>
     /// <param name="cooling">The physical parameters for cooling and safety loops (D26).</param>
     /// <param name="powerConversion">The physical parameters for steam condensation, turbine, and generator conversion (D27).</param>
+    /// <param name="powerGrid">The electrical parameters for propulsion and radar power grid consumers (D28).</param>
     /// <exception cref="ArgumentOutOfRangeException">
     /// Thrown when any floating-point value is <see cref="double.NaN"/> or infinite;
     /// when <paramref name="fixedStepSeconds"/>, <paramref name="gameSecondsPerRealSecond"/>, or <paramref name="meltdownDurationSeconds"/> is less than or equal to zero;
@@ -40,7 +41,7 @@ public sealed record PhysicsConfig
     /// <exception cref="ArgumentNullException">
     /// Thrown when <paramref name="uraniumFuel"/>, <paramref name="moxFuel"/>, <paramref name="moderator"/>,
     /// <paramref name="fuelRod"/>, <paramref name="reactorCore"/>, <paramref name="controlRoom"/>, <paramref name="cooling"/>,
-    /// or <paramref name="powerConversion"/> is <see langword="null"/>.
+    /// <paramref name="powerConversion"/>, or <paramref name="powerGrid"/> is <see langword="null"/>.
     /// </exception>
     /// <exception cref="ArgumentException">
     /// Thrown when <paramref name="startupPowerThresholdMw"/> is not greater than <paramref name="shutdownPowerThresholdMw"/> (D20),
@@ -65,7 +66,8 @@ public sealed record PhysicsConfig
         ReactorCoreProperties reactorCore,
         ControlRoomProperties controlRoom,
         CoolingProperties cooling,
-        PowerConversionProperties powerConversion)
+        PowerConversionProperties powerConversion,
+        PowerGridProperties powerGrid)
     {
         ThrowIfNotFinite(fixedStepSeconds, nameof(fixedStepSeconds));
         ThrowIfNotFinite(gameSecondsPerRealSecond, nameof(gameSecondsPerRealSecond));
@@ -106,6 +108,7 @@ public sealed record PhysicsConfig
         ArgumentNullException.ThrowIfNull(controlRoom);
         ArgumentNullException.ThrowIfNull(cooling);
         ArgumentNullException.ThrowIfNull(powerConversion);
+        ArgumentNullException.ThrowIfNull(powerGrid);
 
         if (controlRoom.OverheatEntryTemperatureC <= overheatClearTemperatureC ||
             controlRoom.OverheatEntryTemperatureC >= meltdownTemperatureC)
@@ -140,6 +143,7 @@ public sealed record PhysicsConfig
         ControlRoom = controlRoom;
         Cooling = cooling;
         PowerConversion = powerConversion;
+        PowerGrid = powerGrid;
     }
 
     /// <summary>
@@ -212,7 +216,13 @@ public sealed record PhysicsConfig
             PhysicsConstants.TurbineEfficiencyRatio,
             PhysicsConstants.TurbineMaxRpm,
             PhysicsConstants.TurbineRatedPowerMw,
-            PhysicsConstants.GeneratorEfficiencyRatio));
+            PhysicsConstants.GeneratorEfficiencyRatio),
+        new PowerGridProperties(
+            PhysicsConstants.PropulsionMotorPriority,
+            PhysicsConstants.PropulsionMotorDefaultDemandMw,
+            PhysicsConstants.RadarPriority,
+            PhysicsConstants.RadarBasePowerMw,
+            PhysicsConstants.RadarActiveScanPowerMw));
 
     /// <summary>
     /// Gets the fixed simulation step duration in simulation seconds (D1).
@@ -303,6 +313,11 @@ public sealed record PhysicsConfig
     /// Gets the physical parameters for steam condensation, turbine, and generator conversion (D27).
     /// </summary>
     public PowerConversionProperties PowerConversion { get; }
+
+    /// <summary>
+    /// Gets the electrical parameters for propulsion and radar power grid consumers (D28).
+    /// </summary>
+    public PowerGridProperties PowerGrid { get; }
 
     private static void ThrowIfNotFinite(double value, string paramName)
     {

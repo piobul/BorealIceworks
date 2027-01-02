@@ -299,4 +299,29 @@ public static class PhysicsConstants
     /// Default generator electrical conversion efficiency in (0, 1] (D27).
     /// </summary>
     public const double GeneratorEfficiencyRatio = 0.98;
+
+    /// <summary>
+    /// Default propulsion motor load-shedding priority (D28).
+    /// </summary>
+    public const int PropulsionMotorPriority = 2;
+
+    /// <summary>
+    /// Default propulsion motor electrical power demand in MW (D28).
+    /// </summary>
+    public const double PropulsionMotorDefaultDemandMw = 0.0;
+
+    /// <summary>
+    /// Default radar system load-shedding priority (D28).
+    /// </summary>
+    public const int RadarPriority = 1;
+
+    /// <summary>
+    /// Default passive radar electrical power demand in MW (D28).
+    /// </summary>
+    public const double RadarBasePowerMw = 1.0;
+
+    /// <summary>
+    /// Default active-scan radar electrical power demand in MW (D28).
+    /// </summary>
+    public const double RadarActiveScanPowerMw = 4.0;
 }
