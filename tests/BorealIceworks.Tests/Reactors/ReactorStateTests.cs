@@ -64,7 +64,8 @@ public sealed class ReactorStateTests
             d.Moderator,
             d.FuelRod,
             d.ReactorCore,
-            controlRoom ?? d.ControlRoom);
+            controlRoom ?? d.ControlRoom,
+            d.Cooling);
     }
 
     private static Dictionary<string, IReactorState> CreateStates(PhysicsConfig? config = null)

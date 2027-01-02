@@ -45,5 +45,25 @@
     "controlRoom": {
         "overheatEntryTemperatureC": 400.0,
         "frozenEntryTemperatureC": 0.0
+    },
+    "cooling": {
+        "primaryHeatTransferMwPerC": 3.0,
+        "primaryHeatCapacityMjPerC": 500.0,
+        "primaryInitialTemperatureC": 20.0,
+        "steamGeneratorHeatTransferMwPerC": 3.0,
+        "secondaryHeatCapacityMjPerC": 300.0,
+        "secondaryInitialTemperatureC": 20.0,
+        "secondaryAmbientLossMwPerC": 0.05,
+        "secondaryFreezeTemperatureC": 0.0,
+        "secondaryThawTemperatureC": 5.0,
+        "steamMassFlowKgPerSecPerC": 0.3,
+        "steamBoilingTemperatureC": 100.0,
+        "antiFreezeHeaterPowerMw": 5.0,
+        "antiFreezeHeaterPriority": 3,
+        "eccsMaxCoolingPowerMw": 100.0,
+        "eccsInitialWaterReserveKg": 50000.0,
+        "eccsLatentHeatMjPerKg": 2.26,
+        "minTemperatureC": -50.0,
+        "maxTemperatureC": 1000.0
     }
 }

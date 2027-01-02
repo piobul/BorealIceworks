@@ -8,9 +8,11 @@ hide circle
 
 package "Power Grid (Composite Pattern)" #FEF9E7 {
   interface IPowerConsumer <<Component>> {
+    + Name : string
+    + Priority : int
     + GetRequiredPowerMw() : double
     + AllocatePowerMw(availableMw: double) : double
-    + Priority : int
+    + GetLeaves() : IEnumerable<IPowerConsumer>
   }
 
   class PowerDistribution <<record>> {
@@ -21,20 +23,25 @@ package "Power Grid (Composite Pattern)" #FEF9E7 {
     - requiredPowerMw : double
     - allocatedPowerMw : double
     - priority : int
+    + Name : string
     + Priority : int
     + GetRequiredPowerMw() : double
     + AllocatePowerMw(availableMw: double) : double
+    + GetLeaves() : IEnumerable<IPowerConsumer>
   }
 
   class AntiFreezeHeater <<Leaf>> {
     - isEnabled : bool
-    - requiredPowerMw : double
     - allocatedPowerMw : double
-    - priority : int
+    - properties : CoolingProperties
+    + Name : string
     + Priority : int
+    + IsEnabled : bool
+    + SetEnabled(enabled: bool) : void
     + GetRequiredPowerMw() : double
     + AllocatePowerMw(availableMw: double) : double
-    + WarmPipelines(loop: SecondaryLoop, fixedDtSeconds: double) : void
+    + GetLeaves() : IEnumerable<IPowerConsumer>
+    + WarmPipelines(loop: SecondaryLoop, dt: double) : void
   }
 
   class RadarSystem <<Leaf>> {
@@ -42,21 +49,25 @@ package "Power Grid (Composite Pattern)" #FEF9E7 {
     - requiredPowerMw : double
     - allocatedPowerMw : double
     - priority : int
+    + Name : string
     + Priority : int
     + GetRequiredPowerMw() : double
     + AllocatePowerMw(availableMw: double) : double
+    + GetLeaves() : IEnumerable<IPowerConsumer>
   }
 
   class PowerSubsystemGroup <<Composite>> {
     - name : string
     - priority : int
     - children : List<IPowerConsumer>
+    + Name : string
     + Priority : int
     + Add(consumer: IPowerConsumer) : void
     + Remove(consumer: IPowerConsumer) : void
     + GetChildren() : IReadOnlyList<IPowerConsumer>
     + GetRequiredPowerMw() : double
     + AllocatePowerMw(availableMw: double) : double
+    + GetLeaves() : IEnumerable<IPowerConsumer>
   }
 
   class ShipPowerGrid <<Client>> {
@@ -74,9 +85,13 @@ package "Connected Subsystems (from 02_reactor_and_state.puml)" #EAF2F8 {
   }
 
   class SecondaryLoop {
-    - steamTemperatureC : double
-    - isFrozen : bool
-    + GetSteamMassKg() : double
+    - properties : CoolingProperties
+    + TemperatureC : double
+    + IsFrozen : bool
+    + AddHeat(mw: double, dt: double) : void
+    + RemoveHeat(mw: double, dt: double) : void
+    + ApplyAmbientLoss(ambientC: double, lossMultiplier: double, dt: double) : void
+    + GetSteamMassFlowKgPerSec() : double
   }
 }
 

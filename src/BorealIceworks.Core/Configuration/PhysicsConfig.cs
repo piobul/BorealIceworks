@@ -1,10 +1,11 @@
+using BorealIceworks.Core.Cooling;
 using BorealIceworks.Core.Fuels;
 using BorealIceworks.Core.Reactors;
 
 namespace BorealIceworks.Core.Configuration;
 
 /// <summary>
-/// Immutable, validated physics and simulation configuration loaded from <c>data/physics.json</c> (D7, D8, D20, D21, D22, D25).
+/// Immutable, validated physics and simulation configuration loaded from <c>data/physics.json</c> (D7, D8, D20, D21, D22, D25, D26).
 /// </summary>
 public sealed record PhysicsConfig
 {
@@ -27,6 +28,7 @@ public sealed record PhysicsConfig
     /// <param name="fuelRod">The thermal properties and temperature bounds for fuel rods (D22).</param>
     /// <param name="reactorCore">The iodine-xenon kinetics and spent rod unloading properties for the reactor core (D22).</param>
     /// <param name="controlRoom">The control room entry temperature thresholds for overheat and frozen-loop requests (D25).</param>
+    /// <param name="cooling">The physical parameters for cooling and safety loops (D26).</param>
     /// <exception cref="ArgumentOutOfRangeException">
     /// Thrown when any floating-point value is <see cref="double.NaN"/> or infinite;
     /// when <paramref name="fixedStepSeconds"/>, <paramref name="gameSecondsPerRealSecond"/>, or <paramref name="meltdownDurationSeconds"/> is less than or equal to zero;
@@ -35,7 +37,7 @@ public sealed record PhysicsConfig
     /// </exception>
     /// <exception cref="ArgumentNullException">
     /// Thrown when <paramref name="uraniumFuel"/>, <paramref name="moxFuel"/>, <paramref name="moderator"/>,
-    /// <paramref name="fuelRod"/>, <paramref name="reactorCore"/>, or <paramref name="controlRoom"/> is <see langword="null"/>.
+    /// <paramref name="fuelRod"/>, <paramref name="reactorCore"/>, <paramref name="controlRoom"/>, or <paramref name="cooling"/> is <see langword="null"/>.
     /// </exception>
     /// <exception cref="ArgumentException">
     /// Thrown when <paramref name="startupPowerThresholdMw"/> is not greater than <paramref name="shutdownPowerThresholdMw"/> (D20),
@@ -58,7 +60,8 @@ public sealed record PhysicsConfig
         ModeratorProperties moderator,
         FuelRodProperties fuelRod,
         ReactorCoreProperties reactorCore,
-        ControlRoomProperties controlRoom)
+        ControlRoomProperties controlRoom,
+        CoolingProperties cooling)
     {
         ThrowIfNotFinite(fixedStepSeconds, nameof(fixedStepSeconds));
         ThrowIfNotFinite(gameSecondsPerRealSecond, nameof(gameSecondsPerRealSecond));
@@ -97,6 +100,7 @@ public sealed record PhysicsConfig
         ArgumentNullException.ThrowIfNull(fuelRod);
         ArgumentNullException.ThrowIfNull(reactorCore);
         ArgumentNullException.ThrowIfNull(controlRoom);
+        ArgumentNullException.ThrowIfNull(cooling);
 
         if (controlRoom.OverheatEntryTemperatureC <= overheatClearTemperatureC ||
             controlRoom.OverheatEntryTemperatureC >= meltdownTemperatureC)
@@ -129,6 +133,7 @@ public sealed record PhysicsConfig
         FuelRod = fuelRod;
         ReactorCore = reactorCore;
         ControlRoom = controlRoom;
+        Cooling = cooling;
     }
 
     /// <summary>
@@ -175,7 +180,26 @@ public sealed record PhysicsConfig
             PhysicsConstants.ReactorCoreSpentFuelRatio),
         new ControlRoomProperties(
             PhysicsConstants.ControlRoomOverheatEntryTemperatureC,
-            PhysicsConstants.ControlRoomFrozenEntryTemperatureC));
+            PhysicsConstants.ControlRoomFrozenEntryTemperatureC),
+        new CoolingProperties(
+            PhysicsConstants.PrimaryHeatTransferMwPerC,
+            PhysicsConstants.PrimaryHeatCapacityMjPerC,
+            PhysicsConstants.PrimaryInitialTemperatureC,
+            PhysicsConstants.SteamGeneratorHeatTransferMwPerC,
+            PhysicsConstants.SecondaryHeatCapacityMjPerC,
+            PhysicsConstants.SecondaryInitialTemperatureC,
+            PhysicsConstants.SecondaryAmbientLossMwPerC,
+            PhysicsConstants.SecondaryFreezeTemperatureC,
+            PhysicsConstants.SecondaryThawTemperatureC,
+            PhysicsConstants.SteamMassFlowKgPerSecPerC,
+            PhysicsConstants.SteamBoilingTemperatureC,
+            PhysicsConstants.AntiFreezeHeaterPowerMw,
+            PhysicsConstants.AntiFreezeHeaterPriority,
+            PhysicsConstants.EccsMaxCoolingPowerMw,
+            PhysicsConstants.EccsInitialWaterReserveKg,
+            PhysicsConstants.EccsLatentHeatMjPerKg,
+            PhysicsConstants.CoolingMinTemperatureC,
+            PhysicsConstants.CoolingMaxTemperatureC));
 
     /// <summary>
     /// Gets the fixed simulation step duration in simulation seconds (D1).
@@ -256,6 +280,11 @@ public sealed record PhysicsConfig
     /// Gets the control room entry temperature thresholds for overheat and frozen-loop detection (D25).
     /// </summary>
     public ControlRoomProperties ControlRoom { get; }
+
+    /// <summary>
+    /// Gets the physical parameters for cooling and safety loops (D26).
+    /// </summary>
+    public CoolingProperties Cooling { get; }
 
     private static void ThrowIfNotFinite(double value, string paramName)
     {

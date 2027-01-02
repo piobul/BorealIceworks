@@ -179,4 +179,94 @@ public static class PhysicsConstants
     /// Default secondary loop temperature threshold in degrees Celsius below which the control room requests frozen loop state (D25).
     /// </summary>
     public const double ControlRoomFrozenEntryTemperatureC = 0.0;
+
+    /// <summary>
+    /// Default primary loop heat transfer coefficient in megawatts per degree Celsius (D26).
+    /// </summary>
+    public const double PrimaryHeatTransferMwPerC = 3.0;
+
+    /// <summary>
+    /// Default primary loop coolant heat capacity in megajoules per degree Celsius (D26).
+    /// </summary>
+    public const double PrimaryHeatCapacityMjPerC = 500.0;
+
+    /// <summary>
+    /// Default initial primary loop coolant temperature in degrees Celsius (D26).
+    /// </summary>
+    public const double PrimaryInitialTemperatureC = 20.0;
+
+    /// <summary>
+    /// Default steam generator heat transfer coefficient in megawatts per degree Celsius (D26).
+    /// </summary>
+    public const double SteamGeneratorHeatTransferMwPerC = 3.0;
+
+    /// <summary>
+    /// Default secondary loop heat capacity in megajoules per degree Celsius (D26).
+    /// </summary>
+    public const double SecondaryHeatCapacityMjPerC = 300.0;
+
+    /// <summary>
+    /// Default initial secondary loop temperature in degrees Celsius (D26).
+    /// </summary>
+    public const double SecondaryInitialTemperatureC = 20.0;
+
+    /// <summary>
+    /// Default secondary loop ambient heat loss coefficient in megawatts per degree Celsius (D26).
+    /// </summary>
+    public const double SecondaryAmbientLossMwPerC = 0.05;
+
+    /// <summary>
+    /// Default temperature below which the secondary loop freezes in degrees Celsius (D26).
+    /// </summary>
+    public const double SecondaryFreezeTemperatureC = 0.0;
+
+    /// <summary>
+    /// Default temperature above which a frozen secondary loop thaws in degrees Celsius (D26).
+    /// </summary>
+    public const double SecondaryThawTemperatureC = 5.0;
+
+    /// <summary>
+    /// Default steam mass flow generation coefficient per degree above boiling in kg/s/°C (D26).
+    /// </summary>
+    public const double SteamMassFlowKgPerSecPerC = 0.3;
+
+    /// <summary>
+    /// Default boiling threshold temperature for steam generation in degrees Celsius (D26).
+    /// </summary>
+    public const double SteamBoilingTemperatureC = 100.0;
+
+    /// <summary>
+    /// Default anti-freeze heater nominal power draw and heating in megawatts (D26).
+    /// </summary>
+    public const double AntiFreezeHeaterPowerMw = 5.0;
+
+    /// <summary>
+    /// Default anti-freeze heater load-shedding priority (D26).
+    /// </summary>
+    public const int AntiFreezeHeaterPriority = 3;
+
+    /// <summary>
+    /// Default maximum ECCS cooling power in megawatts (D26).
+    /// </summary>
+    public const double EccsMaxCoolingPowerMw = 100.0;
+
+    /// <summary>
+    /// Default initial ECCS water reserve in kilograms (D26).
+    /// </summary>
+    public const double EccsInitialWaterReserveKg = 50000.0;
+
+    /// <summary>
+    /// Default latent heat of vaporization for ECCS water consumption in MJ/kg (D26).
+    /// </summary>
+    public const double EccsLatentHeatMjPerKg = 2.26;
+
+    /// <summary>
+    /// Default minimum temperature bound for cooling loops in degrees Celsius (D26).
+    /// </summary>
+    public const double CoolingMinTemperatureC = -50.0;
+
+    /// <summary>
+    /// Default maximum temperature bound for cooling loops in degrees Celsius (D26).
+    /// </summary>
+    public const double CoolingMaxTemperatureC = 1000.0;
 }

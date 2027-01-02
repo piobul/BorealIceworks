@@ -310,45 +310,85 @@ Turbine -left-> "1" Condenser
 
 package "cooling & safety" {
 
+class CoolingProperties <<record>> {
+  + PrimaryHeatTransferMwPerC : double
+  + PrimaryHeatCapacityMjPerC : double
+  + PrimaryInitialTemperatureC : double
+  + SteamGeneratorHeatTransferMwPerC : double
+  + SecondaryHeatCapacityMjPerC : double
+  + SecondaryInitialTemperatureC : double
+  + SecondaryAmbientLossMwPerC : double
+  + SecondaryFreezeTemperatureC : double
+  + SecondaryThawTemperatureC : double
+  + SteamMassFlowKgPerSecPerC : double
+  + SteamBoilingTemperatureC : double
+  + AntiFreezeHeaterPowerMw : double
+  + AntiFreezeHeaterPriority : int
+  + EccsMaxCoolingPowerMw : double
+  + EccsInitialWaterReserveKg : double
+  + EccsLatentHeatMjPerKg : double
+  + MinTemperatureC : double
+  + MaxTemperatureC : double
+}
+
 class SecondaryLoop {
-- steamTemperatureC : double
-- isFrozen : bool
-  + GetSteamMassKg() : double
+- properties : CoolingProperties
+  + TemperatureC : double
+  + IsFrozen : bool
+  + AddHeat(mw: double, dt: double) : void
+  + RemoveHeat(mw: double, dt: double) : void
+  + ApplyAmbientLoss(ambientC: double, lossMultiplier: double, dt: double) : void
+  + GetSteamMassFlowKgPerSec() : double
 }
 
 class AntiFreezeHeater {
 - isEnabled : bool
-- requiredPowerMw : double
 - allocatedPowerMw : double
-- priority : int
+- properties : CoolingProperties
+  + Name : string
   + Priority : int
+  + IsEnabled : bool
+  + SetEnabled(enabled: bool) : void
   + GetRequiredPowerMw() : double
   + AllocatePowerMw(availableMw: double) : double
-  + WarmPipelines(loop: SecondaryLoop, fixedDtSeconds: double) : void
+  + GetLeaves() : IEnumerable<IPowerConsumer>
+  + WarmPipelines(loop: SecondaryLoop, dt: double) : void
 }
 
 class SteamGenerator {
 - secondaryLoop : SecondaryLoop
-  + TransferHeatMw(primary: PrimaryLoop, fixedDtSeconds: double) : double
+- properties : CoolingProperties
+  + SecondaryLoop : SecondaryLoop
+  + TransferHeatMw(primary: PrimaryLoop, dt: double) : double
 }
 
 class PrimaryLoop {
 - pumps : List<Pump>
-- coolantTemperatureC : double
+- properties : CoolingProperties
+  + Pumps : IReadOnlyList<Pump>
+  + CoolantTemperatureC : double
   + RemoveHeat(core: ReactorCore, amountMw: double, fixedDtSeconds: double) : double
+  + ReleaseHeat(heatMw: double, dt: double) : void
 }
 
 class EmergencyCoolingSystem {
-- waterReserveKg : double
 - pumps : List<Pump>
+- properties : CoolingProperties
+  + Pumps : IReadOnlyList<Pump>
+  + WaterReserveKg : double
+  + IsActive : bool
   + Activate(core: ReactorCore) : bool
+  + Deactivate() : void
   + RemoveHeat(core: ReactorCore, amountMw: double, fixedDtSeconds: double) : double
 }
 
 class Pump {
-- flowRateRatio : double
-- isDamaged : bool
+  + FlowRateRatio : double
+  + IsDamaged : bool
+  + EffectiveFlowRatio : double
   + SetFlowRate(rateRatio: double) : void
+  + Damage() : void
+  + Repair() : void
 }
 
 interface ICoolingSystem {
@@ -357,6 +397,7 @@ interface ICoolingSystem {
 
 interface ISafetySystem {
   + Activate(core: ReactorCore) : bool
+  + Deactivate() : void
 }
 
 ReactorPlant *-- "1" PrimaryLoop
@@ -375,6 +416,11 @@ PrimaryLoop .right.|> ICoolingSystem
 EmergencyCoolingSystem .right.|> ICoolingSystem
 EmergencyCoolingSystem .right.|> ISafetySystem
 ICoolingSystem -[hidden]down- ISafetySystem
+PrimaryLoop --> "1" CoolingProperties
+SecondaryLoop --> "1" CoolingProperties
+SteamGenerator --> "1" CoolingProperties
+AntiFreezeHeater --> "1" CoolingProperties
+EmergencyCoolingSystem --> "1" CoolingProperties
 
 }
 

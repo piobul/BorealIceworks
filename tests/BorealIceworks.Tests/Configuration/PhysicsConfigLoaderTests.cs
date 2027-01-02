@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using BorealIceworks.Core.Configuration;
+using BorealIceworks.Core.Cooling;
 using BorealIceworks.Core.Fuels;
 using BorealIceworks.Core.Reactors;
 using Xunit;
@@ -57,6 +58,26 @@ public sealed class PhysicsConfigLoaderTests
             "controlRoom": {
                 "overheatEntryTemperatureC": 390.0,
                 "frozenEntryTemperatureC": -2.0
+            },
+            "cooling": {
+                "primaryHeatTransferMwPerC": 3.5,
+                "primaryHeatCapacityMjPerC": 550.0,
+                "primaryInitialTemperatureC": 22.0,
+                "steamGeneratorHeatTransferMwPerC": 3.2,
+                "secondaryHeatCapacityMjPerC": 320.0,
+                "secondaryInitialTemperatureC": 21.0,
+                "secondaryAmbientLossMwPerC": 0.06,
+                "secondaryFreezeTemperatureC": -1.0,
+                "secondaryThawTemperatureC": 6.0,
+                "steamMassFlowKgPerSecPerC": 0.35,
+                "steamBoilingTemperatureC": 100.0,
+                "antiFreezeHeaterPowerMw": 6.0,
+                "antiFreezeHeaterPriority": 2,
+                "eccsMaxCoolingPowerMw": 120.0,
+                "eccsInitialWaterReserveKg": 60000.0,
+                "eccsLatentHeatMjPerKg": 2.3,
+                "minTemperatureC": -45.0,
+                "maxTemperatureC": 950.0
             }
         }
         """;
@@ -72,6 +93,8 @@ public sealed class PhysicsConfigLoaderTests
         var expectedFuelRod = new FuelRodProperties(6.5, 25.0, -40.0, 2800.0);
         var expectedReactorCore = new ReactorCoreProperties(3000.0, 4800.0, 0.55, 0.25, 0.65, 0.08);
         var expectedControlRoom = new ControlRoomProperties(390.0, -2.0);
+        var expectedCooling = new CoolingProperties(
+            3.5, 550.0, 22.0, 3.2, 320.0, 21.0, 0.06, -1.0, 6.0, 0.35, 100.0, 6.0, 2, 120.0, 60000.0, 2.3, -45.0, 950.0);
 
         // Act
         PhysicsConfig config = PhysicsConfigLoader.Parse(json);
@@ -93,6 +116,7 @@ public sealed class PhysicsConfigLoaderTests
         Assert.Equal(expectedFuelRod, config.FuelRod);
         Assert.Equal(expectedReactorCore, config.ReactorCore);
         Assert.Equal(expectedControlRoom, config.ControlRoom);
+        Assert.Equal(expectedCooling, config.Cooling);
     }
 
     [Theory]
@@ -112,6 +136,7 @@ public sealed class PhysicsConfigLoaderTests
     [InlineData("fuelRod")]
     [InlineData("reactorCore")]
     [InlineData("controlRoom")]
+    [InlineData("cooling")]
     public void Parse_MissingField_ThrowsWithFieldName(string missingField)
     {
         // Arrange
@@ -170,6 +195,7 @@ public sealed class PhysicsConfigLoaderTests
     [InlineData("fuelRod")]
     [InlineData("reactorCore")]
     [InlineData("controlRoom")]
+    [InlineData("cooling")]
     public void Parse_NullField_ThrowsConfigurationException(string nullField)
     {
         // Arrange
@@ -415,6 +441,49 @@ public sealed class PhysicsConfigLoaderTests
 
         // Assert
         Assert.Contains(expectedPath, exception.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("primaryHeatTransferMwPerC", null, null)]
+    [InlineData("primaryHeatTransferMwPerC", "0.0", typeof(ArgumentOutOfRangeException))]
+    [InlineData("primaryHeatCapacityMjPerC", "-1.0", typeof(ArgumentOutOfRangeException))]
+    [InlineData("secondaryHeatCapacityMjPerC", "0.0", typeof(ArgumentOutOfRangeException))]
+    [InlineData("secondaryFreezeTemperatureC", "6.0", typeof(ArgumentException))]
+    [InlineData("antiFreezeHeaterPriority", "-1", typeof(ArgumentOutOfRangeException))]
+    [InlineData("eccsLatentHeatMjPerKg", "0.0", typeof(ArgumentOutOfRangeException))]
+    [InlineData("minTemperatureC", "950.0", typeof(ArgumentException))]
+    public void Parse_InvalidCoolingField_ThrowsWithFieldPath(
+        string fieldName,
+        string? rawJsonValue,
+        Type? expectedInnerType)
+    {
+        // Arrange
+        JsonObject root = JsonNode.Parse(ValidJson)!.AsObject();
+        JsonObject coolingObject = root["cooling"]!.AsObject();
+        if (rawJsonValue is null)
+        {
+            if (!coolingObject.Remove(fieldName))
+            {
+                throw new InvalidOperationException($"Test setup failed: field 'cooling.{fieldName}' was not present.");
+            }
+        }
+        else
+        {
+            coolingObject[fieldName] = JsonNode.Parse(rawJsonValue);
+        }
+
+        string json = root.ToJsonString();
+        string expectedPath = $"cooling.{fieldName}";
+
+        // Act
+        var exception = Assert.Throws<ConfigurationException>(() => PhysicsConfigLoader.Parse(json));
+
+        // Assert
+        Assert.Contains(expectedPath, exception.Message, StringComparison.Ordinal);
+        if (expectedInnerType is not null)
+        {
+            Assert.IsType(expectedInnerType, exception.InnerException);
+        }
     }
 
     [Theory]

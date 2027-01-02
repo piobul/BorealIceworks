@@ -1,11 +1,12 @@
 using System.Text.Json;
+using BorealIceworks.Core.Cooling;
 using BorealIceworks.Core.Fuels;
 using BorealIceworks.Core.Reactors;
 
 namespace BorealIceworks.Core.Configuration;
 
 /// <summary>
-/// Parses and loads <see cref="PhysicsConfig"/> instances from camelCase JSON using <see cref="System.Text.Json"/> (D7, D21, D22, D25).
+/// Parses and loads <see cref="PhysicsConfig"/> instances from camelCase JSON using <see cref="System.Text.Json"/> (D7, D21, D22, D25, D26).
 /// </summary>
 public static class PhysicsConfigLoader
 {
@@ -49,6 +50,7 @@ public static class PhysicsConfigLoader
         FuelRodProperties fuelRod = GetRequiredFuelRodProperties(root, "fuelRod");
         ReactorCoreProperties reactorCore = GetRequiredReactorCoreProperties(root, "reactorCore");
         ControlRoomProperties controlRoom = GetRequiredControlRoomProperties(root, "controlRoom");
+        CoolingProperties cooling = GetRequiredCoolingProperties(root, "cooling");
 
         try
         {
@@ -68,7 +70,8 @@ public static class PhysicsConfigLoader
                 moderator,
                 fuelRod,
                 reactorCore,
-                controlRoom);
+                controlRoom,
+                cooling);
         }
         catch (ArgumentException ex)
         {
@@ -239,6 +242,58 @@ public static class PhysicsConfigLoader
         }
     }
 
+    private static CoolingProperties GetRequiredCoolingProperties(JsonElement root, string objectName)
+    {
+        JsonElement element = GetRequiredObject(root, objectName);
+
+        double primaryHeatTransferMwPerC = GetRequiredDouble(element, "primaryHeatTransferMwPerC", objectName);
+        double primaryHeatCapacityMjPerC = GetRequiredDouble(element, "primaryHeatCapacityMjPerC", objectName);
+        double primaryInitialTemperatureC = GetRequiredDouble(element, "primaryInitialTemperatureC", objectName);
+        double steamGeneratorHeatTransferMwPerC = GetRequiredDouble(element, "steamGeneratorHeatTransferMwPerC", objectName);
+        double secondaryHeatCapacityMjPerC = GetRequiredDouble(element, "secondaryHeatCapacityMjPerC", objectName);
+        double secondaryInitialTemperatureC = GetRequiredDouble(element, "secondaryInitialTemperatureC", objectName);
+        double secondaryAmbientLossMwPerC = GetRequiredDouble(element, "secondaryAmbientLossMwPerC", objectName);
+        double secondaryFreezeTemperatureC = GetRequiredDouble(element, "secondaryFreezeTemperatureC", objectName);
+        double secondaryThawTemperatureC = GetRequiredDouble(element, "secondaryThawTemperatureC", objectName);
+        double steamMassFlowKgPerSecPerC = GetRequiredDouble(element, "steamMassFlowKgPerSecPerC", objectName);
+        double steamBoilingTemperatureC = GetRequiredDouble(element, "steamBoilingTemperatureC", objectName);
+        double antiFreezeHeaterPowerMw = GetRequiredDouble(element, "antiFreezeHeaterPowerMw", objectName);
+        int antiFreezeHeaterPriority = GetRequiredInt32(element, "antiFreezeHeaterPriority", objectName);
+        double eccsMaxCoolingPowerMw = GetRequiredDouble(element, "eccsMaxCoolingPowerMw", objectName);
+        double eccsInitialWaterReserveKg = GetRequiredDouble(element, "eccsInitialWaterReserveKg", objectName);
+        double eccsLatentHeatMjPerKg = GetRequiredDouble(element, "eccsLatentHeatMjPerKg", objectName);
+        double minTemperatureC = GetRequiredDouble(element, "minTemperatureC", objectName);
+        double maxTemperatureC = GetRequiredDouble(element, "maxTemperatureC", objectName);
+
+        try
+        {
+            return new CoolingProperties(
+                primaryHeatTransferMwPerC,
+                primaryHeatCapacityMjPerC,
+                primaryInitialTemperatureC,
+                steamGeneratorHeatTransferMwPerC,
+                secondaryHeatCapacityMjPerC,
+                secondaryInitialTemperatureC,
+                secondaryAmbientLossMwPerC,
+                secondaryFreezeTemperatureC,
+                secondaryThawTemperatureC,
+                steamMassFlowKgPerSecPerC,
+                steamBoilingTemperatureC,
+                antiFreezeHeaterPowerMw,
+                antiFreezeHeaterPriority,
+                eccsMaxCoolingPowerMw,
+                eccsInitialWaterReserveKg,
+                eccsLatentHeatMjPerKg,
+                minTemperatureC,
+                maxTemperatureC);
+        }
+        catch (ArgumentException ex)
+        {
+            string fieldPath = string.IsNullOrEmpty(ex.ParamName) ? objectName : $"{objectName}.{ex.ParamName}";
+            throw new ConfigurationException($"Invalid physics configuration field '{fieldPath}': {ex.Message}", ex);
+        }
+    }
+
     private static JsonElement GetRequiredObject(JsonElement root, string objectName)
     {
         if (!root.TryGetProperty(objectName, out JsonElement element))
@@ -281,21 +336,23 @@ public static class PhysicsConfigLoader
         return value;
     }
 
-    private static int GetRequiredInt32(JsonElement root, string propertyName)
+    private static int GetRequiredInt32(JsonElement parent, string propertyName, string? prefix = null)
     {
-        if (!root.TryGetProperty(propertyName, out JsonElement element))
+        string fieldPath = prefix is null ? propertyName : $"{prefix}.{propertyName}";
+
+        if (!parent.TryGetProperty(propertyName, out JsonElement element))
         {
-            throw new ConfigurationException($"Missing required configuration field '{propertyName}'.");
+            throw new ConfigurationException($"Missing required configuration field '{fieldPath}'.");
         }
 
         if (element.ValueKind == JsonValueKind.Null)
         {
-            throw new ConfigurationException($"Configuration field '{propertyName}' must not be null.");
+            throw new ConfigurationException($"Configuration field '{fieldPath}' must not be null.");
         }
 
         if (element.ValueKind != JsonValueKind.Number || !element.TryGetInt32(out int value))
         {
-            throw new ConfigurationException($"Configuration field '{propertyName}' must be a valid 32-bit integer.");
+            throw new ConfigurationException($"Configuration field '{fieldPath}' must be a valid 32-bit integer.");
         }
 
         return value;
