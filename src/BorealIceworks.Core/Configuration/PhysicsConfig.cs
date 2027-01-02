@@ -4,7 +4,7 @@ using BorealIceworks.Core.Reactors;
 namespace BorealIceworks.Core.Configuration;
 
 /// <summary>
-/// Immutable, validated physics and simulation configuration loaded from <c>data/physics.json</c> (D7, D8, D20, D21, D22).
+/// Immutable, validated physics and simulation configuration loaded from <c>data/physics.json</c> (D7, D8, D20, D21, D22, D25).
 /// </summary>
 public sealed record PhysicsConfig
 {
@@ -26,6 +26,7 @@ public sealed record PhysicsConfig
     /// <param name="moderator">The neutron moderation efficiencies by moderator type (D22).</param>
     /// <param name="fuelRod">The thermal properties and temperature bounds for fuel rods (D22).</param>
     /// <param name="reactorCore">The iodine-xenon kinetics and spent rod unloading properties for the reactor core (D22).</param>
+    /// <param name="controlRoom">The control room entry temperature thresholds for overheat and frozen-loop requests (D25).</param>
     /// <exception cref="ArgumentOutOfRangeException">
     /// Thrown when any floating-point value is <see cref="double.NaN"/> or infinite;
     /// when <paramref name="fixedStepSeconds"/>, <paramref name="gameSecondsPerRealSecond"/>, or <paramref name="meltdownDurationSeconds"/> is less than or equal to zero;
@@ -33,11 +34,13 @@ public sealed record PhysicsConfig
     /// or when <paramref name="shutdownPowerThresholdMw"/> is negative.
     /// </exception>
     /// <exception cref="ArgumentNullException">
-    /// Thrown when <paramref name="uraniumFuel"/>, <paramref name="moxFuel"/>, <paramref name="moderator"/>, <paramref name="fuelRod"/>, or <paramref name="reactorCore"/> is <see langword="null"/>.
+    /// Thrown when <paramref name="uraniumFuel"/>, <paramref name="moxFuel"/>, <paramref name="moderator"/>,
+    /// <paramref name="fuelRod"/>, <paramref name="reactorCore"/>, or <paramref name="controlRoom"/> is <see langword="null"/>.
     /// </exception>
     /// <exception cref="ArgumentException">
     /// Thrown when <paramref name="startupPowerThresholdMw"/> is not greater than <paramref name="shutdownPowerThresholdMw"/> (D20),
-    /// or when temperatures do not satisfy <paramref name="scramRecoveryTemperatureC"/> &lt; <paramref name="overheatClearTemperatureC"/> &lt; <paramref name="meltdownTemperatureC"/>.
+    /// when temperatures do not satisfy <paramref name="scramRecoveryTemperatureC"/> &lt; <paramref name="overheatClearTemperatureC"/> &lt; <paramref name="meltdownTemperatureC"/>,
+    /// or when control room thresholds do not satisfy <c>OverheatClearTemperatureC &lt; OverheatEntryTemperatureC &lt; MeltdownTemperatureC</c> or <c>FrozenEntryTemperatureC &lt; FrozenThawTemperatureC</c> (D25).
     /// </exception>
     public PhysicsConfig(
         double fixedStepSeconds,
@@ -54,7 +57,8 @@ public sealed record PhysicsConfig
         FuelProperties moxFuel,
         ModeratorProperties moderator,
         FuelRodProperties fuelRod,
-        ReactorCoreProperties reactorCore)
+        ReactorCoreProperties reactorCore,
+        ControlRoomProperties controlRoom)
     {
         ThrowIfNotFinite(fixedStepSeconds, nameof(fixedStepSeconds));
         ThrowIfNotFinite(gameSecondsPerRealSecond, nameof(gameSecondsPerRealSecond));
@@ -92,6 +96,22 @@ public sealed record PhysicsConfig
         ArgumentNullException.ThrowIfNull(moderator);
         ArgumentNullException.ThrowIfNull(fuelRod);
         ArgumentNullException.ThrowIfNull(reactorCore);
+        ArgumentNullException.ThrowIfNull(controlRoom);
+
+        if (controlRoom.OverheatEntryTemperatureC <= overheatClearTemperatureC ||
+            controlRoom.OverheatEntryTemperatureC >= meltdownTemperatureC)
+        {
+            throw new ArgumentException(
+                "Control room overheat entry temperature must satisfy OverheatClearTemperatureC < OverheatEntryTemperatureC < MeltdownTemperatureC (D25).",
+                nameof(controlRoom));
+        }
+
+        if (controlRoom.FrozenEntryTemperatureC >= frozenThawTemperatureC)
+        {
+            throw new ArgumentException(
+                "Control room frozen entry temperature must satisfy FrozenEntryTemperatureC < FrozenThawTemperatureC (D25).",
+                nameof(controlRoom));
+        }
 
         FixedStepSeconds = fixedStepSeconds;
         MaxStepsPerUpdate = maxStepsPerUpdate;
@@ -108,6 +128,7 @@ public sealed record PhysicsConfig
         Moderator = moderator;
         FuelRod = fuelRod;
         ReactorCore = reactorCore;
+        ControlRoom = controlRoom;
     }
 
     /// <summary>
@@ -151,7 +172,10 @@ public sealed record PhysicsConfig
             PhysicsConstants.ReactorCoreXenonSourceRatio,
             PhysicsConstants.ReactorCoreXenonBurnoffBaseRatio,
             PhysicsConstants.ReactorCoreXenonMaxPowerPenalty,
-            PhysicsConstants.ReactorCoreSpentFuelRatio));
+            PhysicsConstants.ReactorCoreSpentFuelRatio),
+        new ControlRoomProperties(
+            PhysicsConstants.ControlRoomOverheatEntryTemperatureC,
+            PhysicsConstants.ControlRoomFrozenEntryTemperatureC));
 
     /// <summary>
     /// Gets the fixed simulation step duration in simulation seconds (D1).
@@ -227,6 +251,11 @@ public sealed record PhysicsConfig
     /// Gets the iodine-xenon kinetics and spent rod unloading properties for the reactor core (D22).
     /// </summary>
     public ReactorCoreProperties ReactorCore { get; }
+
+    /// <summary>
+    /// Gets the control room entry temperature thresholds for overheat and frozen-loop detection (D25).
+    /// </summary>
+    public ControlRoomProperties ControlRoom { get; }
 
     private static void ThrowIfNotFinite(double value, string paramName)
     {

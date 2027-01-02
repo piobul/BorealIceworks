@@ -44,7 +44,8 @@ public sealed class ReactorStateTests
         double? shutdownPowerThresholdMw = null,
         double? overheatClearTemperatureC = null,
         double? frozenThawTemperatureC = null,
-        double? meltdownTemperatureC = null)
+        double? meltdownTemperatureC = null,
+        ControlRoomProperties? controlRoom = null)
     {
         PhysicsConfig d = PhysicsConfig.Default;
         return new PhysicsConfig(
@@ -62,7 +63,8 @@ public sealed class ReactorStateTests
             d.MoxFuel,
             d.Moderator,
             d.FuelRod,
-            d.ReactorCore);
+            d.ReactorCore,
+            controlRoom ?? d.ControlRoom);
     }
 
     private static Dictionary<string, IReactorState> CreateStates(PhysicsConfig? config = null)
@@ -200,7 +202,10 @@ public sealed class ReactorStateTests
             overheatClearTemperatureC: 900.0,
             meltdownTemperatureC: 1500.0,
             startupPowerThresholdMw: 10.0,
-            shutdownPowerThresholdMw: 5.0);
+            shutdownPowerThresholdMw: 5.0,
+            controlRoom: new ControlRoomProperties(
+                overheatEntryTemperatureC: 1000.0,
+                frozenEntryTemperatureC: PhysicsConfig.Default.ControlRoom.FrozenEntryTemperatureC));
         Dictionary<string, IReactorState> states = CreateStates(config);
         FuelRod rod = CreateFuelRod();
         ReactorCore core = CreateCore(initialInsertion: 1.0, fuelRods: rod);
@@ -283,7 +288,10 @@ public sealed class ReactorStateTests
     {
         PhysicsConfig config = CreateConfig(
             overheatClearTemperatureC: 900.0,
-            meltdownTemperatureC: 1500.0);
+            meltdownTemperatureC: 1500.0,
+            controlRoom: new ControlRoomProperties(
+                overheatEntryTemperatureC: 1000.0,
+                frozenEntryTemperatureC: PhysicsConfig.Default.ControlRoom.FrozenEntryTemperatureC));
         Dictionary<string, IReactorState> states = CreateStates(config);
         ReactorCore core = CreateCore(initialInsertion: 1.0);
         Reactor reactor = CreateReactor(ReactorStateNames.OverheatingAlert, core: core, states: states);
