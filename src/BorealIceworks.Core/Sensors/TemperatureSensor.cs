@@ -21,5 +21,5 @@ public sealed class TemperatureSensor : Sensor
     }
 
     /// <inheritdoc />
-    public override double Measure() => MeasureWithFormula(static tempC => tempC, double.NegativeInfinity);
+    public override double Measure() => MeasureWithFormula(static tempC => tempC);
 }

@@ -26,6 +26,5 @@ public sealed class RadiationSensor : Sensor
     /// <inheritdoc />
     public override double Measure() =>
         MeasureWithFormula(
-            powerMw => _properties.BackgroundRadiationMicroSvPerHour + _properties.RadiationPerMw * Math.Max(0.0, powerMw),
-            0.0);
+            powerMw => _properties.BackgroundRadiationMicroSvPerHour + _properties.RadiationPerMw * Math.Max(0.0, powerMw));
 }

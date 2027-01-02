@@ -82,6 +82,24 @@ public sealed class SensorTests
         Assert.Equal(props.MaxTemperatureC, actual);
     }
 
+    [Theory]
+    [InlineData(double.PositiveInfinity, true)]
+    [InlineData(double.NegativeInfinity, false)]
+    public void Measure_InfiniteSource_ClampsToBounds(double sourceValue, bool expectMax)
+    {
+        // Arrange
+        SensorProperties props = DefaultProperties();
+        var sensor = new TemperatureSensor(1, "T1", () => sourceValue, 900.0, props);
+        double expected = expectMax ? props.MaxTemperatureC : props.MinTemperatureC;
+
+        // Act
+        double actual = sensor.Measure();
+
+        // Assert
+        Assert.Equal(expected, actual);
+        Assert.Equal(expected, sensor.MeasuredValue);
+    }
+
     [Fact]
     public void InjectFault_SkewsReading_RepairRestoresIt()
     {

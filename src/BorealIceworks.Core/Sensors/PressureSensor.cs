@@ -26,6 +26,5 @@ public sealed class PressureSensor : Sensor
     /// <inheritdoc />
     public override double Measure() =>
         MeasureWithFormula(
-            tempC => _properties.BasePressureBar + _properties.PressureBarPerC * Math.Max(0.0, tempC),
-            0.0);
+            tempC => _properties.BasePressureBar + _properties.PressureBarPerC * Math.Max(0.0, tempC));
 }

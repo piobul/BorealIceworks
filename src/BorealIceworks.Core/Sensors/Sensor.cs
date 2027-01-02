@@ -1,5 +1,3 @@
-using BorealIceworks.Core.Common;
-
 namespace BorealIceworks.Core.Sensors;
 
 /// <summary>
@@ -117,7 +115,7 @@ public abstract class Sensor
     public abstract double Measure();
 
     /// <summary>Applies a raw formula evaluation, fault bias, and clamping to the sensor bounds.</summary>
-    protected double MeasureWithFormula(Func<double, double> formula, double minClamp)
+    protected double MeasureWithFormula(Func<double, double> formula)
     {
         ArgumentNullException.ThrowIfNull(formula);
 
@@ -140,8 +138,7 @@ public abstract class Sensor
             value += _faultBiasOffset;
         }
 
-        double effectiveMin = Math.Max(_minReading, minClamp);
-        MeasuredValue = MathUtil.Clamp(value, effectiveMin, _maxReading);
+        MeasuredValue = Math.Clamp(value, _minReading, _maxReading);
         return MeasuredValue;
     }
 }
