@@ -1,11 +1,12 @@
 using BorealIceworks.Core.Cooling;
 using BorealIceworks.Core.Fuels;
+using BorealIceworks.Core.Power;
 using BorealIceworks.Core.Reactors;
 
 namespace BorealIceworks.Core.Configuration;
 
 /// <summary>
-/// Immutable, validated physics and simulation configuration loaded from <c>data/physics.json</c> (D7, D8, D20, D21, D22, D25, D26).
+/// Immutable, validated physics and simulation configuration loaded from <c>data/physics.json</c> (D7, D8, D20, D21, D22, D25, D26, D27).
 /// </summary>
 public sealed record PhysicsConfig
 {
@@ -29,6 +30,7 @@ public sealed record PhysicsConfig
     /// <param name="reactorCore">The iodine-xenon kinetics and spent rod unloading properties for the reactor core (D22).</param>
     /// <param name="controlRoom">The control room entry temperature thresholds for overheat and frozen-loop requests (D25).</param>
     /// <param name="cooling">The physical parameters for cooling and safety loops (D26).</param>
+    /// <param name="powerConversion">The physical parameters for steam condensation, turbine, and generator conversion (D27).</param>
     /// <exception cref="ArgumentOutOfRangeException">
     /// Thrown when any floating-point value is <see cref="double.NaN"/> or infinite;
     /// when <paramref name="fixedStepSeconds"/>, <paramref name="gameSecondsPerRealSecond"/>, or <paramref name="meltdownDurationSeconds"/> is less than or equal to zero;
@@ -37,7 +39,8 @@ public sealed record PhysicsConfig
     /// </exception>
     /// <exception cref="ArgumentNullException">
     /// Thrown when <paramref name="uraniumFuel"/>, <paramref name="moxFuel"/>, <paramref name="moderator"/>,
-    /// <paramref name="fuelRod"/>, <paramref name="reactorCore"/>, <paramref name="controlRoom"/>, or <paramref name="cooling"/> is <see langword="null"/>.
+    /// <paramref name="fuelRod"/>, <paramref name="reactorCore"/>, <paramref name="controlRoom"/>, <paramref name="cooling"/>,
+    /// or <paramref name="powerConversion"/> is <see langword="null"/>.
     /// </exception>
     /// <exception cref="ArgumentException">
     /// Thrown when <paramref name="startupPowerThresholdMw"/> is not greater than <paramref name="shutdownPowerThresholdMw"/> (D20),
@@ -61,7 +64,8 @@ public sealed record PhysicsConfig
         FuelRodProperties fuelRod,
         ReactorCoreProperties reactorCore,
         ControlRoomProperties controlRoom,
-        CoolingProperties cooling)
+        CoolingProperties cooling,
+        PowerConversionProperties powerConversion)
     {
         ThrowIfNotFinite(fixedStepSeconds, nameof(fixedStepSeconds));
         ThrowIfNotFinite(gameSecondsPerRealSecond, nameof(gameSecondsPerRealSecond));
@@ -101,6 +105,7 @@ public sealed record PhysicsConfig
         ArgumentNullException.ThrowIfNull(reactorCore);
         ArgumentNullException.ThrowIfNull(controlRoom);
         ArgumentNullException.ThrowIfNull(cooling);
+        ArgumentNullException.ThrowIfNull(powerConversion);
 
         if (controlRoom.OverheatEntryTemperatureC <= overheatClearTemperatureC ||
             controlRoom.OverheatEntryTemperatureC >= meltdownTemperatureC)
@@ -134,6 +139,7 @@ public sealed record PhysicsConfig
         ReactorCore = reactorCore;
         ControlRoom = controlRoom;
         Cooling = cooling;
+        PowerConversion = powerConversion;
     }
 
     /// <summary>
@@ -199,7 +205,14 @@ public sealed record PhysicsConfig
             PhysicsConstants.EccsInitialWaterReserveKg,
             PhysicsConstants.EccsLatentHeatMjPerKg,
             PhysicsConstants.CoolingMinTemperatureC,
-            PhysicsConstants.CoolingMaxTemperatureC));
+            PhysicsConstants.CoolingMaxTemperatureC),
+        new PowerConversionProperties(
+            PhysicsConstants.SteamLatentHeatMjPerKg,
+            PhysicsConstants.CondenserCoolingWaterTemperatureC,
+            PhysicsConstants.TurbineEfficiencyRatio,
+            PhysicsConstants.TurbineMaxRpm,
+            PhysicsConstants.TurbineRatedPowerMw,
+            PhysicsConstants.GeneratorEfficiencyRatio));
 
     /// <summary>
     /// Gets the fixed simulation step duration in simulation seconds (D1).
@@ -285,6 +298,11 @@ public sealed record PhysicsConfig
     /// Gets the physical parameters for cooling and safety loops (D26).
     /// </summary>
     public CoolingProperties Cooling { get; }
+
+    /// <summary>
+    /// Gets the physical parameters for steam condensation, turbine, and generator conversion (D27).
+    /// </summary>
+    public PowerConversionProperties PowerConversion { get; }
 
     private static void ThrowIfNotFinite(double value, string paramName)
     {

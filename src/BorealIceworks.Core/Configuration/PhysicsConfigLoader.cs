@@ -1,12 +1,13 @@
 using System.Text.Json;
 using BorealIceworks.Core.Cooling;
 using BorealIceworks.Core.Fuels;
+using BorealIceworks.Core.Power;
 using BorealIceworks.Core.Reactors;
 
 namespace BorealIceworks.Core.Configuration;
 
 /// <summary>
-/// Parses and loads <see cref="PhysicsConfig"/> instances from camelCase JSON using <see cref="System.Text.Json"/> (D7, D21, D22, D25, D26).
+/// Parses and loads <see cref="PhysicsConfig"/> instances from camelCase JSON using <see cref="System.Text.Json"/> (D7, D21, D22, D25, D26, D27).
 /// </summary>
 public static class PhysicsConfigLoader
 {
@@ -51,6 +52,7 @@ public static class PhysicsConfigLoader
         ReactorCoreProperties reactorCore = GetRequiredReactorCoreProperties(root, "reactorCore");
         ControlRoomProperties controlRoom = GetRequiredControlRoomProperties(root, "controlRoom");
         CoolingProperties cooling = GetRequiredCoolingProperties(root, "cooling");
+        PowerConversionProperties powerConversion = GetRequiredPowerConversionProperties(root, "powerConversion");
 
         try
         {
@@ -71,7 +73,8 @@ public static class PhysicsConfigLoader
                 fuelRod,
                 reactorCore,
                 controlRoom,
-                cooling);
+                cooling,
+                powerConversion);
         }
         catch (ArgumentException ex)
         {
@@ -286,6 +289,34 @@ public static class PhysicsConfigLoader
                 eccsLatentHeatMjPerKg,
                 minTemperatureC,
                 maxTemperatureC);
+        }
+        catch (ArgumentException ex)
+        {
+            string fieldPath = string.IsNullOrEmpty(ex.ParamName) ? objectName : $"{objectName}.{ex.ParamName}";
+            throw new ConfigurationException($"Invalid physics configuration field '{fieldPath}': {ex.Message}", ex);
+        }
+    }
+
+    private static PowerConversionProperties GetRequiredPowerConversionProperties(JsonElement root, string objectName)
+    {
+        JsonElement element = GetRequiredObject(root, objectName);
+
+        double steamLatentHeatMjPerKg = GetRequiredDouble(element, "steamLatentHeatMjPerKg", objectName);
+        double condenserCoolingWaterTemperatureC = GetRequiredDouble(element, "condenserCoolingWaterTemperatureC", objectName);
+        double turbineEfficiencyRatio = GetRequiredDouble(element, "turbineEfficiencyRatio", objectName);
+        double turbineMaxRpm = GetRequiredDouble(element, "turbineMaxRpm", objectName);
+        double turbineRatedPowerMw = GetRequiredDouble(element, "turbineRatedPowerMw", objectName);
+        double generatorEfficiencyRatio = GetRequiredDouble(element, "generatorEfficiencyRatio", objectName);
+
+        try
+        {
+            return new PowerConversionProperties(
+                steamLatentHeatMjPerKg,
+                condenserCoolingWaterTemperatureC,
+                turbineEfficiencyRatio,
+                turbineMaxRpm,
+                turbineRatedPowerMw,
+                generatorEfficiencyRatio);
         }
         catch (ArgumentException ex)
         {

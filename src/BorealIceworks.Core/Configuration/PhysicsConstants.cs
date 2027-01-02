@@ -269,4 +269,34 @@ public static class PhysicsConstants
     /// Default maximum temperature bound for cooling loops in degrees Celsius (D26).
     /// </summary>
     public const double CoolingMaxTemperatureC = 1000.0;
+
+    /// <summary>
+    /// Default latent heat of vaporization for steam condensation in the condenser, in MJ/kg (D27).
+    /// </summary>
+    public const double SteamLatentHeatMjPerKg = 2.26;
+
+    /// <summary>
+    /// Default condenser cooling water temperature in degrees Celsius (D27).
+    /// </summary>
+    public const double CondenserCoolingWaterTemperatureC = 2.0;
+
+    /// <summary>
+    /// Default turbine efficiency factor applied to Carnot efficiency in (0, 1] (D27).
+    /// </summary>
+    public const double TurbineEfficiencyRatio = 0.85;
+
+    /// <summary>
+    /// Default maximum turbine rotational speed in revolutions per minute (D27).
+    /// </summary>
+    public const double TurbineMaxRpm = 3000.0;
+
+    /// <summary>
+    /// Default rated turbine mechanical power corresponding to maximum RPM, in MW (D27).
+    /// </summary>
+    public const double TurbineRatedPowerMw = 60.0;
+
+    /// <summary>
+    /// Default generator electrical conversion efficiency in (0, 1] (D27).
+    /// </summary>
+    public const double GeneratorEfficiencyRatio = 0.98;
 }

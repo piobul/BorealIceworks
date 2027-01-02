@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using BorealIceworks.Core.Configuration;
 using BorealIceworks.Core.Cooling;
 using BorealIceworks.Core.Fuels;
+using BorealIceworks.Core.Power;
 using BorealIceworks.Core.Reactors;
 using Xunit;
 
@@ -78,6 +79,14 @@ public sealed class PhysicsConfigLoaderTests
                 "eccsLatentHeatMjPerKg": 2.3,
                 "minTemperatureC": -45.0,
                 "maxTemperatureC": 950.0
+            },
+            "powerConversion": {
+                "steamLatentHeatMjPerKg": 2.3,
+                "condenserCoolingWaterTemperatureC": 4.0,
+                "turbineEfficiencyRatio": 0.8,
+                "turbineMaxRpm": 3600.0,
+                "turbineRatedPowerMw": 75.0,
+                "generatorEfficiencyRatio": 0.95
             }
         }
         """;
@@ -95,6 +104,7 @@ public sealed class PhysicsConfigLoaderTests
         var expectedControlRoom = new ControlRoomProperties(390.0, -2.0);
         var expectedCooling = new CoolingProperties(
             3.5, 550.0, 22.0, 3.2, 320.0, 21.0, 0.06, -1.0, 6.0, 0.35, 100.0, 6.0, 2, 120.0, 60000.0, 2.3, -45.0, 950.0);
+        var expectedPowerConversion = new PowerConversionProperties(2.3, 4.0, 0.8, 3600.0, 75.0, 0.95);
 
         // Act
         PhysicsConfig config = PhysicsConfigLoader.Parse(json);
@@ -117,6 +127,7 @@ public sealed class PhysicsConfigLoaderTests
         Assert.Equal(expectedReactorCore, config.ReactorCore);
         Assert.Equal(expectedControlRoom, config.ControlRoom);
         Assert.Equal(expectedCooling, config.Cooling);
+        Assert.Equal(expectedPowerConversion, config.PowerConversion);
     }
 
     [Theory]
@@ -137,6 +148,7 @@ public sealed class PhysicsConfigLoaderTests
     [InlineData("reactorCore")]
     [InlineData("controlRoom")]
     [InlineData("cooling")]
+    [InlineData("powerConversion")]
     public void Parse_MissingField_ThrowsWithFieldName(string missingField)
     {
         // Arrange
@@ -196,6 +208,7 @@ public sealed class PhysicsConfigLoaderTests
     [InlineData("reactorCore")]
     [InlineData("controlRoom")]
     [InlineData("cooling")]
+    [InlineData("powerConversion")]
     public void Parse_NullField_ThrowsConfigurationException(string nullField)
     {
         // Arrange
@@ -474,6 +487,52 @@ public sealed class PhysicsConfigLoaderTests
 
         string json = root.ToJsonString();
         string expectedPath = $"cooling.{fieldName}";
+
+        // Act
+        var exception = Assert.Throws<ConfigurationException>(() => PhysicsConfigLoader.Parse(json));
+
+        // Assert
+        Assert.Contains(expectedPath, exception.Message, StringComparison.Ordinal);
+        if (expectedInnerType is not null)
+        {
+            Assert.IsType(expectedInnerType, exception.InnerException);
+        }
+    }
+
+    [Theory]
+    [InlineData("steamLatentHeatMjPerKg", null, null)]
+    [InlineData("condenserCoolingWaterTemperatureC", "null", null)]
+    [InlineData("turbineMaxRpm", "\"fast\"", null)]
+    [InlineData("steamLatentHeatMjPerKg", "0.0", typeof(ArgumentOutOfRangeException))]
+    [InlineData("condenserCoolingWaterTemperatureC", "-273.15", typeof(ArgumentOutOfRangeException))]
+    [InlineData("turbineEfficiencyRatio", "0.0", typeof(ArgumentOutOfRangeException))]
+    [InlineData("turbineEfficiencyRatio", "1.01", typeof(ArgumentOutOfRangeException))]
+    [InlineData("turbineMaxRpm", "-1.0", typeof(ArgumentOutOfRangeException))]
+    [InlineData("turbineRatedPowerMw", "0.0", typeof(ArgumentOutOfRangeException))]
+    [InlineData("generatorEfficiencyRatio", "0.0", typeof(ArgumentOutOfRangeException))]
+    [InlineData("generatorEfficiencyRatio", "1.01", typeof(ArgumentOutOfRangeException))]
+    public void Parse_InvalidPowerConversionField_ThrowsWithFieldPath(
+        string fieldName,
+        string? rawJsonValue,
+        Type? expectedInnerType)
+    {
+        // Arrange
+        JsonObject root = JsonNode.Parse(ValidJson)!.AsObject();
+        JsonObject powerConversionObject = root["powerConversion"]!.AsObject();
+        if (rawJsonValue is null)
+        {
+            if (!powerConversionObject.Remove(fieldName))
+            {
+                throw new InvalidOperationException($"Test setup failed: field 'powerConversion.{fieldName}' was not present.");
+            }
+        }
+        else
+        {
+            powerConversionObject[fieldName] = JsonNode.Parse(rawJsonValue);
+        }
+
+        string json = root.ToJsonString();
+        string expectedPath = $"powerConversion.{fieldName}";
 
         // Act
         var exception = Assert.Throws<ConfigurationException>(() => PhysicsConfigLoader.Parse(json));

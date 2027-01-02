@@ -75,7 +75,8 @@ public sealed class PhysicsConfigTests
             baseline.FuelRod,
             baseline.ReactorCore,
             baseline.ControlRoom,
-            baseline.Cooling));
+            baseline.Cooling,
+            baseline.PowerConversion));
 
         // Assert
         Assert.Equal(paramName, exception.ParamName);
@@ -105,7 +106,8 @@ public sealed class PhysicsConfigTests
             baseline.FuelRod,
             baseline.ReactorCore,
             baseline.ControlRoom,
-            baseline.Cooling));
+            baseline.Cooling,
+            baseline.PowerConversion));
 
         // Assert
         Assert.Equal("moderator", exception.ParamName);
@@ -135,7 +137,8 @@ public sealed class PhysicsConfigTests
             null!,
             baseline.ReactorCore,
             baseline.ControlRoom,
-            baseline.Cooling));
+            baseline.Cooling,
+            baseline.PowerConversion));
 
         // Assert
         Assert.Equal("fuelRod", exception.ParamName);
@@ -165,7 +168,8 @@ public sealed class PhysicsConfigTests
             baseline.FuelRod,
             null!,
             baseline.ControlRoom,
-            baseline.Cooling));
+            baseline.Cooling,
+            baseline.PowerConversion));
 
         // Assert
         Assert.Equal("reactorCore", exception.ParamName);
@@ -195,7 +199,8 @@ public sealed class PhysicsConfigTests
             baseline.FuelRod,
             baseline.ReactorCore,
             null!,
-            baseline.Cooling));
+            baseline.Cooling,
+            baseline.PowerConversion));
 
         // Assert
         Assert.Equal("controlRoom", exception.ParamName);
@@ -225,10 +230,42 @@ public sealed class PhysicsConfigTests
             baseline.FuelRod,
             baseline.ReactorCore,
             baseline.ControlRoom,
-            null!));
+            null!,
+            baseline.PowerConversion));
 
         // Assert
         Assert.Equal("cooling", exception.ParamName);
+    }
+
+    [Fact]
+    public void Constructor_NullPowerConversionProperties_ThrowsArgumentNullException()
+    {
+        // Arrange
+        PhysicsConfig baseline = PhysicsConfig.Default;
+
+        // Act
+        var exception = Assert.Throws<ArgumentNullException>(() => new PhysicsConfig(
+            baseline.FixedStepSeconds,
+            baseline.MaxStepsPerUpdate,
+            baseline.GameSecondsPerRealSecond,
+            baseline.ScramRecoveryTemperatureC,
+            baseline.StartupPowerThresholdMw,
+            baseline.ShutdownPowerThresholdMw,
+            baseline.OverheatClearTemperatureC,
+            baseline.FrozenThawTemperatureC,
+            baseline.MeltdownTemperatureC,
+            baseline.MeltdownDurationSeconds,
+            baseline.UraniumFuel,
+            baseline.MoxFuel,
+            baseline.Moderator,
+            baseline.FuelRod,
+            baseline.ReactorCore,
+            baseline.ControlRoom,
+            baseline.Cooling,
+            null!));
+
+        // Assert
+        Assert.Equal("powerConversion", exception.ParamName);
     }
 
     [Theory]
@@ -262,7 +299,8 @@ public sealed class PhysicsConfigTests
             baseline.FuelRod,
             baseline.ReactorCore,
             invalidControlRoom,
-            baseline.Cooling));
+            baseline.Cooling,
+            baseline.PowerConversion));
     }
 
     private static PhysicsConfig CreateWithDoubleOverride(PhysicsConfig baseline, string paramName, double value) =>
@@ -283,5 +321,6 @@ public sealed class PhysicsConfigTests
             baseline.FuelRod,
             baseline.ReactorCore,
             baseline.ControlRoom,
-            baseline.Cooling);
+            baseline.Cooling,
+            baseline.PowerConversion);
 }

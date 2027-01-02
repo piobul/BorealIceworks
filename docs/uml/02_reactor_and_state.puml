@@ -275,6 +275,15 @@ package "power (Ship Grid)" {
 
 interface IPowerConsumer <<Component>>
 
+class PowerConversionProperties <<record>> {
+  + SteamLatentHeatMjPerKg : double
+  + CondenserCoolingWaterTemperatureC : double
+  + TurbineEfficiencyRatio : double
+  + TurbineMaxRpm : double
+  + TurbineRatedPowerMw : double
+  + GeneratorEfficiencyRatio : double
+}
+
 class ShipPowerGrid {
 - generator : Generator
 - rootConsumer : IPowerConsumer
@@ -284,17 +293,22 @@ class ShipPowerGrid {
 
 class Generator {
 - turbine : Turbine
+- properties : PowerConversionProperties
   + GenerateElectricityMw() : double
 }
 
 class Turbine {
 - condenser : Condenser
-  + Spin(secondaryLoop: SecondaryLoop, fixedDtSeconds: double) : double
+- properties : PowerConversionProperties
+  + Rpm : double
+  + MechanicalPowerMw : double
+  + Spin(loop: SecondaryLoop, canFlow: bool, dt: double) : double
 }
 
 class Condenser {
-- coolingWaterTemperatureC : double
-  + Condense(steamMassKg: double, fixedDtSeconds: double) : double
+- properties : PowerConversionProperties
+  + CoolingWaterTemperatureC : double
+  + Condense(steamFlowKgPerSec: double, dt: double) : double
 }
 
 ReactorPlant *-- "1" ShipPowerGrid
@@ -305,6 +319,9 @@ ShipPowerGrid -down-> "1" Generator
 ShipPowerGrid *-- "1" IPowerConsumer
 Generator -down-> "1" Turbine
 Turbine -left-> "1" Condenser
+Condenser --> "1" PowerConversionProperties
+Turbine --> "1" PowerConversionProperties
+Generator --> "1" PowerConversionProperties
 
 }
 

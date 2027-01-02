@@ -250,6 +250,13 @@ This document records the core architectural and design decisions for **Boreal I
 - **Consequence for code:** All cooling/power methods guard against non-finite values, negative power, and non-positive `dt`; pump collections are exposed via `AsReadOnly()`; `CoolingProperties` validates bounds and hysteresis ordering on load.
 - **PL:** Obiegi chłodzenia i ECCS liczą odbiór ciepła jawnym Eulerem bez bezpośredniego chłodzenia rdzenia (robią to stany przez `context.HeatRemovedMw`), z histerezą zamarzania/odmarzania, proporcjonalnym grzaniem `AntiFreezeHeater` i walidowanym `CoolingProperties` w `physics.json`.
 
+### D27. Power Conversion (Condenser, Turbine, Generator)
+- **Decision:** Implement `Condenser`, `Turbine`, `Generator`, and immutable `PowerConversionProperties` (loaded from `powerConversion` in `data/physics.json` and exposed via `PhysicsConfig.PowerConversion`). `Condenser.Condense(steamFlowKgPerSec, dt)` computes steam condensation heat in MW (`steamFlowKgPerSec * 2.26`), `Turbine.Spin(loop, canFlow, dt)` evaluates Carnot-bounded efficiency using the start-of-step `SecondaryLoop.TemperatureC` before removing heat via `loop.RemoveHeat`, and `Generator.GenerateElectricityMw()` scales `Turbine.MechanicalPowerMw` by `0.98`.
+- **In plain words:** Steam flowing out of the secondary loop cools it down, spins the turbine using Carnot-limited efficiency, and drives the generator to produce electrical power in MWe.
+- **Why:** Keeps thermodynamic conversion parameters configurable and validated with dot-delimited JSON paths while guarding against division by zero, negative flows, non-finite inputs, and non-positive `dt`.
+- **Consequence for code:** `Condense` and `Spin` replace the placeholder signatures in `02_reactor_and_state.puml`; `canFlow == false`, frozen loops, or zero steam zero out `MechanicalPowerMw` and `Rpm`, while `dt <= 0` returns `0.0` without mutating state. `CondenserCoolingWaterTemperatureC` is constrained strictly above `-273.15 °C`, and `Turbine.Spin` clamps Carnot efficiency to `0.0` if loop temperature is at or below absolute zero.
+- **PL:** `Condenser`, `Turbine` i `Generator` przeliczają przepływ pary z `SecondaryLoop` na ciepło [MW], moc mechaniczną (sprawność ograniczona Carnotem * 0,85), obroty RPM i moc elektryczną [MWe] (× 0,98) z walidowanym `PowerConversionProperties` w `physics.json`. Przy `canFlow == false`, zamarzniętym obiegu lub braku pary moc i RPM wynoszą 0, a przy `dt <= 0` zwracane jest 0 bez zmiany stanu.
+
 ---
 
 ## Naming Unification (Rename Table)

@@ -65,5 +65,13 @@
         "eccsLatentHeatMjPerKg": 2.26,
         "minTemperatureC": -50.0,
         "maxTemperatureC": 1000.0
+    },
+    "powerConversion": {
+        "steamLatentHeatMjPerKg": 2.26,
+        "condenserCoolingWaterTemperatureC": 2.0,
+        "turbineEfficiencyRatio": 0.85,
+        "turbineMaxRpm": 3000.0,
+        "turbineRatedPowerMw": 60.0,
+        "generatorEfficiencyRatio": 0.98
     }
 }
