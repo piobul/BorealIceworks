@@ -5,7 +5,7 @@ using BorealIceworks.Core.Reactors;
 namespace BorealIceworks.Core.Configuration;
 
 /// <summary>
-/// Parses and loads <see cref="PhysicsConfig"/> instances from camelCase JSON using <see cref="System.Text.Json"/> (D7, D21, D22).
+/// Parses and loads <see cref="PhysicsConfig"/> instances from camelCase JSON using <see cref="System.Text.Json"/> (D7, D21, D22, D25).
 /// </summary>
 public static class PhysicsConfigLoader
 {
@@ -48,6 +48,7 @@ public static class PhysicsConfigLoader
         ModeratorProperties moderator = GetRequiredModeratorProperties(root, "moderator");
         FuelRodProperties fuelRod = GetRequiredFuelRodProperties(root, "fuelRod");
         ReactorCoreProperties reactorCore = GetRequiredReactorCoreProperties(root, "reactorCore");
+        ControlRoomProperties controlRoom = GetRequiredControlRoomProperties(root, "controlRoom");
 
         try
         {
@@ -66,7 +67,8 @@ public static class PhysicsConfigLoader
                 moxFuel,
                 moderator,
                 fuelRod,
-                reactorCore);
+                reactorCore,
+                controlRoom);
         }
         catch (ArgumentException ex)
         {
@@ -209,6 +211,26 @@ public static class PhysicsConfigLoader
                 xenonBurnoffBaseRatio,
                 xenonMaxPowerPenalty,
                 spentFuelRatio);
+        }
+        catch (ArgumentException ex)
+        {
+            string fieldPath = string.IsNullOrEmpty(ex.ParamName) ? objectName : $"{objectName}.{ex.ParamName}";
+            throw new ConfigurationException($"Invalid physics configuration field '{fieldPath}': {ex.Message}", ex);
+        }
+    }
+
+    private static ControlRoomProperties GetRequiredControlRoomProperties(JsonElement root, string objectName)
+    {
+        JsonElement element = GetRequiredObject(root, objectName);
+
+        double overheatEntryTemperatureC = GetRequiredDouble(element, "overheatEntryTemperatureC", objectName);
+        double frozenEntryTemperatureC = GetRequiredDouble(element, "frozenEntryTemperatureC", objectName);
+
+        try
+        {
+            return new ControlRoomProperties(
+                overheatEntryTemperatureC,
+                frozenEntryTemperatureC);
         }
         catch (ArgumentException ex)
         {

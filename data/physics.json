@@ -41,5 +41,9 @@
         "xenonBurnoffBaseRatio": 0.3,
         "xenonMaxPowerPenalty": 0.6,
         "spentFuelRatio": 0.05
+    },
+    "controlRoom": {
+        "overheatEntryTemperatureC": 400.0,
+        "frozenEntryTemperatureC": 0.0
     }
 }

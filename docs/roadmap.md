@@ -20,8 +20,8 @@ Source of truth: real-time simulation with fixed timestep (D1). Paths are relati
 - [X] **3.2 Reactor coordinator** — `Reactor.cs` (`SetState`, `ApplyPendingState`, `TriggerScram`, `UpdateTick`, `AdjustControlRods`, `GetThermalPowerMw`, injected `IReadOnlyDictionary<string, IReactorState>`) — *Depends on:* 1.2, 3.1 — *DoD:* xUnit tests verify pending sensor request + SCRAM in same step ends in `ScramEmergencyState` with empty `pendingState`, two requests honor priority/ties, stale requests discard at stage 0, rejected requests are unlogged while applied ones log once, rod withdrawal after SCRAM is rejected and logged once, and `NaN`/negative `dt` are guarded.
 
 ## Phase 4 — Sensors / Observer
-- [ ] **4.1 Sensors & subclasses** — `Sensor.cs`, `TemperatureSensor.cs`, `PressureSensor.cs`, `RadiationSensor.cs` — *Depends on:* 3.2 — *DoD:* xUnit tests verify reading clamps, malfunction skew/fault behavior, and safe `Notify()` when no observers are subscribed.
-- [ ] **4.2 Observers & control room** — `ISensorObserver.cs`, `AlarmSystem.cs`, `BlackBoxLogger.cs` (edge-triggered), `ControlRoom.cs` — *Depends on:* 1.2, 4.1 — *DoD:* xUnit tests verify `BlackBoxLogger` and `AlarmSystem` log only on threshold enter/clear edges and never duplicate entries every step.
+- [X] **4.1 Sensors & subclasses** — `Sensor.cs`, `TemperatureSensor.cs`, `PressureSensor.cs`, `RadiationSensor.cs` — *Depends on:* 3.2 — *DoD:* xUnit tests verify reading clamps, malfunction skew/fault behavior, and safe `Notify()` when no observers are subscribed.
+- [X] **4.2 Observers & control room** — `ISensorObserver.cs`, `AlarmSystem.cs`, `BlackBoxLogger.cs` (edge-triggered), `ControlRoom.cs` — *Depends on:* 1.2, 4.1 — *DoD:* xUnit tests verify `BlackBoxLogger` and `AlarmSystem` log only on threshold enter/clear edges and never duplicate entries every step.
 
 ## Phase 5 — Cooling and Power
 - [ ] **5.1 Cooling & safety loops** — `Pump.cs`, `ICoolingSystem.cs`, `ISafetySystem.cs`, `PrimaryLoop.cs`, `SecondaryLoop.cs`, `SteamGenerator.cs`, `AntiFreezeHeater.cs`, `EmergencyCoolingSystem.cs` — *Depends on:* 3.2, 4.2 — *DoD:* xUnit tests verify pump flow clamped to `[0, 1]`, zero-flow overheating path, finite water reserve depletion in `EmergencyCoolingSystem`, and `AntiFreezeHeater` warming scaled by power ratio.
@@ -71,6 +71,7 @@ Source of truth: real-time simulation with fixed timestep (D1). Paths are relati
 - [ ] **P2.6 Map & fleet UX** — player-drawn waypoints, port market/trading, polar overview minimap — *Depends on:* 13.2 — *DoD:* Drawn waypoints populate `Route` via `SimulationFacade` and minimap/market read DTOs only.
 - [ ] **P2.7 Power & ram commands** — `AllocatePowerCommand` and ram maneuver — *Depends on:* 13.2 — *DoD:* Commands follow the pending/committed lifecycle and enforce numeric bounds.
 - [ ] **P2.8 Shell polish** — `MainMenuScreen`, `Fleet Archive`, sound effects — *Depends on:* 13.2 — *DoD:* Menu launches voyages cleanly and audio triggers never block the fixed-timestep loop.
+- [ ] **P2.9 Multiple sensors** — extra `TemperatureSensor` instances for core, primary loop and secondary loop — *Depends on:* 13.2 — *DoD:* Each sensor has its own source, name and alarm threshold, and alarms identify the sensor without changes to `Sensor` or observers.
 
 ## Risks
 - **Numerical instability:** Explicit Euler with one-step lag can oscillate under large `dt` or sharp thermal spikes; mitigate with fixed timestep and clamping in `ReactorPlant`.

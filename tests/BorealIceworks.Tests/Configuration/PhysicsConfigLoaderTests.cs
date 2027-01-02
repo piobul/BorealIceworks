@@ -53,6 +53,10 @@ public sealed class PhysicsConfigLoaderTests
                 "xenonBurnoffBaseRatio": 0.25,
                 "xenonMaxPowerPenalty": 0.65,
                 "spentFuelRatio": 0.08
+            },
+            "controlRoom": {
+                "overheatEntryTemperatureC": 390.0,
+                "frozenEntryTemperatureC": -2.0
             }
         }
         """;
@@ -67,6 +71,7 @@ public sealed class PhysicsConfigLoaderTests
         var expectedModerator = new ModeratorProperties(0.98, 0.92, 0.85);
         var expectedFuelRod = new FuelRodProperties(6.5, 25.0, -40.0, 2800.0);
         var expectedReactorCore = new ReactorCoreProperties(3000.0, 4800.0, 0.55, 0.25, 0.65, 0.08);
+        var expectedControlRoom = new ControlRoomProperties(390.0, -2.0);
 
         // Act
         PhysicsConfig config = PhysicsConfigLoader.Parse(json);
@@ -87,6 +92,7 @@ public sealed class PhysicsConfigLoaderTests
         Assert.Equal(expectedModerator, config.Moderator);
         Assert.Equal(expectedFuelRod, config.FuelRod);
         Assert.Equal(expectedReactorCore, config.ReactorCore);
+        Assert.Equal(expectedControlRoom, config.ControlRoom);
     }
 
     [Theory]
@@ -105,6 +111,7 @@ public sealed class PhysicsConfigLoaderTests
     [InlineData("moderator")]
     [InlineData("fuelRod")]
     [InlineData("reactorCore")]
+    [InlineData("controlRoom")]
     public void Parse_MissingField_ThrowsWithFieldName(string missingField)
     {
         // Arrange
@@ -162,6 +169,7 @@ public sealed class PhysicsConfigLoaderTests
     [InlineData("moderator")]
     [InlineData("fuelRod")]
     [InlineData("reactorCore")]
+    [InlineData("controlRoom")]
     public void Parse_NullField_ThrowsConfigurationException(string nullField)
     {
         // Arrange
@@ -378,6 +386,38 @@ public sealed class PhysicsConfigLoaderTests
     }
 
     [Theory]
+    [InlineData("overheatEntryTemperatureC", null)]
+    [InlineData("frozenEntryTemperatureC", null)]
+    [InlineData("overheatEntryTemperatureC", "null")]
+    [InlineData("frozenEntryTemperatureC", "\"cold\"")]
+    public void Parse_InvalidControlRoomField_ThrowsWithFieldPath(string fieldName, string? rawJsonValue)
+    {
+        // Arrange
+        JsonObject root = JsonNode.Parse(ValidJson)!.AsObject();
+        JsonObject controlRoomObject = root["controlRoom"]!.AsObject();
+        if (rawJsonValue is null)
+        {
+            if (!controlRoomObject.Remove(fieldName))
+            {
+                throw new InvalidOperationException($"Test setup failed: field 'controlRoom.{fieldName}' was not present.");
+            }
+        }
+        else
+        {
+            controlRoomObject[fieldName] = JsonNode.Parse(rawJsonValue);
+        }
+
+        string json = root.ToJsonString();
+        string expectedPath = $"controlRoom.{fieldName}";
+
+        // Act
+        var exception = Assert.Throws<ConfigurationException>(() => PhysicsConfigLoader.Parse(json));
+
+        // Assert
+        Assert.Contains(expectedPath, exception.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
     [InlineData(5.0, 5.0)]
     [InlineData(4.0, 5.0)]
     public void Parse_StartupNotAboveShutdown_ThrowsConfigurationException(double startupMw, double shutdownMw)
@@ -396,10 +436,10 @@ public sealed class PhysicsConfigLoaderTests
     }
 
     [Theory]
-    [InlineData(350.0, 350.0, 800.0)]
-    [InlineData(400.0, 350.0, 800.0)]
-    [InlineData(100.0, 800.0, 800.0)]
-    [InlineData(100.0, 900.0, 800.0)]
+    [InlineData(320.0, 320.0, 750.0)]
+    [InlineData(360.0, 320.0, 750.0)]
+    [InlineData(90.0, 750.0, 750.0)]
+    [InlineData(90.0, 800.0, 750.0)]
     public void Parse_UnorderedTemperatures_ThrowsConfigurationException(
         double scramRecoveryC,
         double overheatClearC,
@@ -417,6 +457,29 @@ public sealed class PhysicsConfigLoaderTests
 
         // Assert
         Assert.IsType<ArgumentException>(exception.InnerException);
+    }
+
+    [Theory]
+    [InlineData(320.0, -2.0)]
+    [InlineData(750.0, -2.0)]
+    [InlineData(390.0, 3.0)]
+    public void Parse_UnorderedControlRoomThresholds_ThrowsConfigurationException(
+        double overheatEntryC,
+        double frozenEntryC)
+    {
+        // Arrange
+        JsonObject root = JsonNode.Parse(ValidJson)!.AsObject();
+        JsonObject controlRoomObject = root["controlRoom"]!.AsObject();
+        controlRoomObject["overheatEntryTemperatureC"] = overheatEntryC;
+        controlRoomObject["frozenEntryTemperatureC"] = frozenEntryC;
+        string json = root.ToJsonString();
+
+        // Act
+        var exception = Assert.Throws<ConfigurationException>(() => PhysicsConfigLoader.Parse(json));
+
+        // Assert
+        Assert.IsType<ArgumentException>(exception.InnerException);
+        Assert.Contains("controlRoom", exception.Message, StringComparison.Ordinal);
     }
 
     [Fact]

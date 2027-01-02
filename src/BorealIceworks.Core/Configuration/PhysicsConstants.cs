@@ -169,4 +169,14 @@ public static class PhysicsConstants
     /// Default remaining fuel mass fraction threshold at or below which a fuel rod is spent, in [0, 1] (D22).
     /// </summary>
     public const double ReactorCoreSpentFuelRatio = 0.05;
+
+    /// <summary>
+    /// Default core temperature threshold in degrees Celsius at or above which the control room requests overheating alert (D25).
+    /// </summary>
+    public const double ControlRoomOverheatEntryTemperatureC = 400.0;
+
+    /// <summary>
+    /// Default secondary loop temperature threshold in degrees Celsius below which the control room requests frozen loop state (D25).
+    /// </summary>
+    public const double ControlRoomFrozenEntryTemperatureC = 0.0;
 }

@@ -1,4 +1,5 @@
 using BorealIceworks.Core.Configuration;
+using BorealIceworks.Core.Reactors;
 using Xunit;
 
 namespace BorealIceworks.Tests.Configuration;
@@ -72,7 +73,8 @@ public sealed class PhysicsConfigTests
             paramName == "moxFuel" ? null! : baseline.MoxFuel,
             baseline.Moderator,
             baseline.FuelRod,
-            baseline.ReactorCore));
+            baseline.ReactorCore,
+            baseline.ControlRoom));
 
         // Assert
         Assert.Equal(paramName, exception.ParamName);
@@ -100,7 +102,8 @@ public sealed class PhysicsConfigTests
             baseline.MoxFuel,
             null!,
             baseline.FuelRod,
-            baseline.ReactorCore));
+            baseline.ReactorCore,
+            baseline.ControlRoom));
 
         // Assert
         Assert.Equal("moderator", exception.ParamName);
@@ -128,7 +131,8 @@ public sealed class PhysicsConfigTests
             baseline.MoxFuel,
             baseline.Moderator,
             null!,
-            baseline.ReactorCore));
+            baseline.ReactorCore,
+            baseline.ControlRoom));
 
         // Assert
         Assert.Equal("fuelRod", exception.ParamName);
@@ -156,10 +160,73 @@ public sealed class PhysicsConfigTests
             baseline.MoxFuel,
             baseline.Moderator,
             baseline.FuelRod,
-            null!));
+            null!,
+            baseline.ControlRoom));
 
         // Assert
         Assert.Equal("reactorCore", exception.ParamName);
+    }
+
+    [Fact]
+    public void Constructor_NullControlRoomProperties_ThrowsArgumentNullException()
+    {
+        // Arrange
+        PhysicsConfig baseline = PhysicsConfig.Default;
+
+        // Act
+        var exception = Assert.Throws<ArgumentNullException>(() => new PhysicsConfig(
+            baseline.FixedStepSeconds,
+            baseline.MaxStepsPerUpdate,
+            baseline.GameSecondsPerRealSecond,
+            baseline.ScramRecoveryTemperatureC,
+            baseline.StartupPowerThresholdMw,
+            baseline.ShutdownPowerThresholdMw,
+            baseline.OverheatClearTemperatureC,
+            baseline.FrozenThawTemperatureC,
+            baseline.MeltdownTemperatureC,
+            baseline.MeltdownDurationSeconds,
+            baseline.UraniumFuel,
+            baseline.MoxFuel,
+            baseline.Moderator,
+            baseline.FuelRod,
+            baseline.ReactorCore,
+            null!));
+
+        // Assert
+        Assert.Equal("controlRoom", exception.ParamName);
+    }
+
+    [Theory]
+    [InlineData(350.0, 0.0)]
+    [InlineData(300.0, 0.0)]
+    [InlineData(800.0, 0.0)]
+    [InlineData(850.0, 0.0)]
+    [InlineData(400.0, 5.0)]
+    [InlineData(400.0, 6.0)]
+    public void Constructor_UnorderedEntryThresholds_Throws(double overheatEntryC, double frozenEntryC)
+    {
+        // Arrange
+        PhysicsConfig baseline = PhysicsConfig.Default;
+        var invalidControlRoom = new ControlRoomProperties(overheatEntryC, frozenEntryC);
+
+        // Act & Assert
+        Assert.Throws<ArgumentException>(() => new PhysicsConfig(
+            baseline.FixedStepSeconds,
+            baseline.MaxStepsPerUpdate,
+            baseline.GameSecondsPerRealSecond,
+            baseline.ScramRecoveryTemperatureC,
+            baseline.StartupPowerThresholdMw,
+            baseline.ShutdownPowerThresholdMw,
+            baseline.OverheatClearTemperatureC,
+            baseline.FrozenThawTemperatureC,
+            baseline.MeltdownTemperatureC,
+            baseline.MeltdownDurationSeconds,
+            baseline.UraniumFuel,
+            baseline.MoxFuel,
+            baseline.Moderator,
+            baseline.FuelRod,
+            baseline.ReactorCore,
+            invalidControlRoom));
     }
 
     private static PhysicsConfig CreateWithDoubleOverride(PhysicsConfig baseline, string paramName, double value) =>
@@ -178,5 +245,6 @@ public sealed class PhysicsConfigTests
             baseline.MoxFuel,
             baseline.Moderator,
             baseline.FuelRod,
-            baseline.ReactorCore);
+            baseline.ReactorCore,
+            baseline.ControlRoom);
 }
