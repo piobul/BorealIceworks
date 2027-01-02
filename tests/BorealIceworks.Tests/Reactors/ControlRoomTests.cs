@@ -190,6 +190,80 @@ public sealed class ControlRoomTests
     }
 
     [Fact]
+    public void Step_FrozenPreemptedByOverheating_IsRequestedAgain()
+    {
+        // Arrange
+        Reactor reactor = CreateReactor(ReactorStateNames.NormalOperation, out FuelRod rod);
+        double secondaryTempC = -5.0;
+        (ControlRoom controlRoom, _, _) = CreateControlRoom(
+            reactor,
+            () => reactor.Core.CoreTemperatureC,
+            () => secondaryTempC);
+
+        // Act
+        controlRoom.StepControlSystems(1.0);
+        reactor.ApplyPendingState();
+        controlRoom.StepControlSystems(1.0);
+        IReactorState stateBeforePreemption = reactor.CurrentState;
+
+        rod.Heat(215.0, 10.0);
+        controlRoom.StepControlSystems(1.0);
+        reactor.ApplyPendingState();
+        controlRoom.StepControlSystems(1.0);
+        IReactorState? pendingDuringOverheat = reactor.PendingState;
+
+        reactor.Core.Cool(750.0, 1.0);
+        reactor.UpdateTick(new ReactorContext(1.0, -10.0, 0.0, secondaryTempC));
+        reactor.ApplyPendingState();
+        controlRoom.StepControlSystems(1.0);
+
+        // Assert
+        Assert.Same(reactor.GetState(ReactorStateNames.FrozenLoop), stateBeforePreemption);
+        Assert.Null(pendingDuringOverheat);
+        Assert.Same(reactor.GetState(ReactorStateNames.NormalOperation), reactor.CurrentState);
+        Assert.Same(reactor.GetState(ReactorStateNames.FrozenLoop), reactor.PendingState);
+    }
+
+    [Fact]
+    public void Step_FrozenPreemptedByScram_IsRequestedAfterRecovery()
+    {
+        // Arrange
+        Reactor reactor = CreateReactor(ReactorStateNames.NormalOperation, out _);
+        double secondaryTempC = -5.0;
+        (ControlRoom controlRoom, _, _) = CreateControlRoom(
+            reactor,
+            () => reactor.Core.CoreTemperatureC,
+            () => secondaryTempC);
+
+        // Act
+        controlRoom.StepControlSystems(1.0);
+        reactor.ApplyPendingState();
+        controlRoom.StepControlSystems(1.0);
+        IReactorState stateBeforeScram = reactor.CurrentState;
+
+        reactor.TriggerScram();
+        controlRoom.StepControlSystems(1.0);
+        IReactorState? pendingDuringScram = reactor.PendingState;
+
+        reactor.UpdateTick(new ReactorContext(1.0, -10.0, 0.0, secondaryTempC));
+        reactor.ApplyPendingState();
+        controlRoom.StepControlSystems(1.0);
+        IReactorState? pendingDuringColdShutdown = reactor.PendingState;
+
+        reactor.Core.AdjustControlRods(0.0);
+        reactor.UpdateTick(new ReactorContext(1.0, -10.0, 0.0, secondaryTempC));
+        reactor.ApplyPendingState();
+        controlRoom.StepControlSystems(1.0);
+
+        // Assert
+        Assert.Same(reactor.GetState(ReactorStateNames.FrozenLoop), stateBeforeScram);
+        Assert.Null(pendingDuringScram);
+        Assert.Null(pendingDuringColdShutdown);
+        Assert.Same(reactor.GetState(ReactorStateNames.NormalOperation), reactor.CurrentState);
+        Assert.Same(reactor.GetState(ReactorStateNames.FrozenLoop), reactor.PendingState);
+    }
+
+    [Fact]
     public void Step_FaultySensorAfterStateExit_DoesNotFlap()
     {
         // Arrange

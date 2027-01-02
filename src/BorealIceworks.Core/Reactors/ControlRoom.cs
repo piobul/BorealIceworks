@@ -151,6 +151,11 @@ public sealed class ControlRoom
             return;
         }
 
+        if (_reactor.CurrentState.SafetyPriority > targetState.SafetyPriority)
+        {
+            latched = false;
+        }
+
         if (!latched)
         {
             _reactor.SetState(targetState);
