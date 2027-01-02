@@ -387,22 +387,33 @@ interface ISimulationEventLog {
 
 class ControlRoom {
 - reactor : Reactor
+- coreSensor : Sensor
+- secondaryLoopSensor : Sensor
 - sensors : List<Sensor>
+- observers : List<ISensorObserver>
 - coolingSystems : List<ICoolingSystem>
 - safetySystems : List<ISafetySystem>
-- alarmSystem : AlarmSystem
   + GetSensors() : IReadOnlyList<Sensor>
   + StepControlSystems(fixedDtSeconds: double) : void
 }
 
-class AlarmSystem {
+abstract class EdgeTriggeredSensorObserver {
 - eventLog : ISimulationEventLog
+- clock : ISimulationClock
+- activeSensors : HashSet<Sensor>
   + Update(sensor: Sensor) : void
+  # {abstract} CreateEnteredEvent(sensor: Sensor, simTimeSeconds: double) : SimulationEvent
+  # {abstract} CreateClearedEvent(sensor: Sensor, simTimeSeconds: double) : SimulationEvent
+}
+
+class AlarmSystem {
+  # CreateEnteredEvent(sensor: Sensor, simTimeSeconds: double) : SimulationEvent
+  # CreateClearedEvent(sensor: Sensor, simTimeSeconds: double) : SimulationEvent
 }
 
 class BlackBoxLogger {
-- eventLog : ISimulationEventLog
-  + Update(sensor: Sensor) : void
+  # CreateEnteredEvent(sensor: Sensor, simTimeSeconds: double) : SimulationEvent
+  # CreateClearedEvent(sensor: Sensor, simTimeSeconds: double) : SimulationEvent
 }
 
 abstract class Sensor <<Publisher>> {
@@ -450,12 +461,13 @@ class RadiationSensor {
 }
 
 ControlRoom -left-> "1" Reactor : requests SetState
-ControlRoom *-down- "1" AlarmSystem
+ControlRoom o-down- "0..*" ISensorObserver
 ControlRoom o-right- "1..*" Sensor
-AlarmSystem .right.|> ISensorObserver
-BlackBoxLogger .right.|> ISensorObserver
-AlarmSystem --> "1" ISimulationEventLog
-BlackBoxLogger --> "1" ISimulationEventLog
+EdgeTriggeredSensorObserver .right.|> ISensorObserver
+EdgeTriggeredSensorObserver --> "1" ISimulationEventLog
+EdgeTriggeredSensorObserver --> "1" ISimulationClock
+AlarmSystem --|> EdgeTriggeredSensorObserver
+BlackBoxLogger --|> EdgeTriggeredSensorObserver
 Reactor --> "1" ISimulationEventLog
 Sensor o-down- "0..*" ISensorObserver
 Sensor --> "1" SensorProperties
@@ -490,9 +502,16 @@ ReactorPlant.Step uses previous-step end temperatures (one-step lag, explicit Eu
 end note
 
 note bottom of AlarmSystem
-Edge-triggered alarms (D4):
-AlarmSystem and BlackBoxLogger record when a threshold
-is entered and cleared, not every step.
+Edge-triggered alarms (D4, D25):
+EdgeTriggeredSensorObserver tracks threshold edges per sensor instance.
+AlarmSystem logs Alarm (Warning entered, Info cleared);
+BlackBoxLogger logs System (Info entered and cleared with reading/threshold).
+ControlRoom subscribes its ISensorObserver collection to all sensors,
+watches coreSensor (OverheatEntryTemperatureC = 400) and
+secondaryLoopSensor (FrozenEntryTemperatureC = 0), and requests a state
+while the condition holds and the reactor has not yet entered it
+(re-armed after condition clears).
+ICoolingSystem and ISafetySystem lists are added in step 5.1.
 end note
 
 @enduml
